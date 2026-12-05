@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Eye Protection">
+  <rect width="256" height="256" rx="56" fill="#0B0F14"/>
+  <path d="M24 128 C60 90 96 66 128 66 C160 66 196 90 232 128 C196 166 160 190 128 190 C96 190 60 166 24 128 Z"
+        fill="none" stroke="#4FD1C5" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="128" cy="128" r="32" fill="#4FD1C5"/>
+  <circle cx="128" cy="128" r="15" fill="#0B0F14"/>
+  <circle cx="138.5" cy="114.5" r="6.5" fill="#E6FFFB" opacity="0.92"/>
+</svg>

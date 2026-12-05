@@ -1,0 +1,52 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:EyeProtection.ViewModels"
+        x:Class="EyeProtection.Views.LockWindow"
+        x:DataType="vm:LockScreenViewModel"
+        Title="Eye Protection"
+        Icon="/Assets/eye_protection.ico"
+        SystemDecorations="None"
+        CanResize="False"
+        ShowInTaskbar="False"
+        Topmost="True"
+        WindowStartupLocation="Manual"
+        Background="{Binding BackgroundBrush}">
+
+  <Grid>
+    <StackPanel HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                MaxWidth="1000"
+                Margin="48,48,48,120"
+                Spacing="26">
+      <TextBlock Text="{Binding Slogan}"
+                 Foreground="{Binding ForegroundBrush}"
+                 FontSize="54"
+                 FontWeight="SemiBold"
+                 TextAlignment="Center"
+                 TextWrapping="Wrap" />
+      <Border Width="56"
+              Height="4"
+              CornerRadius="2"
+              HorizontalAlignment="Center"
+              Background="{Binding AccentBrush}" />
+    </StackPanel>
+
+    <StackPanel HorizontalAlignment="Center"
+                VerticalAlignment="Bottom"
+                Margin="32,0,32,44"
+                Spacing="12">
+      <TextBlock Text="{Binding CountdownText}"
+                 Foreground="{Binding MutedBrush}"
+                 FontSize="17"
+                 TextAlignment="Center"
+                 HorizontalAlignment="Center" />
+      <ProgressBar Width="340"
+                   Height="4"
+                   Minimum="0"
+                   Maximum="100"
+                   Value="{Binding RemainingPercent}"
+                   Foreground="{Binding AccentBrush}"
+                   Background="#22FFFFFF" />
+    </StackPanel>
+  </Grid>
+</Window>

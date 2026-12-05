@@ -1,0 +1,198 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:EyeProtection.ViewModels"
+        x:Class="EyeProtection.Views.SettingsWindow"
+        x:DataType="vm:SettingsViewModel"
+        Title="Eye Protection"
+        Icon="/Assets/eye_protection.ico"
+        Width="840"
+        Height="760"
+        MinWidth="720"
+        MinHeight="620"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource AppBackgroundBrush}">
+
+  <Grid RowDefinitions="Auto,*,Auto">
+
+    <Border Grid.Row="0"
+            Padding="28,20"
+            Background="#0E1319"
+            BorderBrush="{StaticResource BorderBrush}"
+            BorderThickness="0,0,0,1">
+      <Grid ColumnDefinitions="Auto,*">
+        <Image Source="/Assets/icon.png" Width="54" Height="54" VerticalAlignment="Center" />
+        <StackPanel Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center" Spacing="2">
+          <TextBlock Text="Eye Protection" FontSize="24" FontWeight="SemiBold" />
+          <TextBlock Text="Scheduled breaks that give your eyes a real rest."
+                     Classes="hint" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Margin="28,22" Spacing="16">
+
+        <Border IsVisible="{Binding HasPlatformWarning}"
+                Background="{StaticResource WarningBackgroundBrush}"
+                BorderBrush="{StaticResource WarningBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="10"
+                Padding="14,12">
+          <TextBlock Text="{Binding PlatformWarning}"
+                     Foreground="{StaticResource WarningTextBrush}"
+                     FontSize="13"
+                     TextWrapping="Wrap" />
+        </Border>
+
+        <Border Classes="card">
+          <StackPanel Spacing="16">
+            <TextBlock Text="FOCUS SCHEDULE" Classes="section" />
+            <Grid ColumnDefinitions="*,16,*">
+              <StackPanel Spacing="8">
+                <TextBlock Text="Lock the screen every" />
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                  <NumericUpDown Value="{Binding IntervalMinutes}"
+                                 Minimum="1"
+                                 Maximum="480"
+                                 Increment="1"
+                                 FormatString="0"
+                                 Width="130" />
+                  <TextBlock Text="minutes" Classes="hint" VerticalAlignment="Center" />
+                </StackPanel>
+              </StackPanel>
+
+              <StackPanel Grid.Column="2" Spacing="8">
+                <TextBlock Text="Keep it locked for" />
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                  <NumericUpDown Value="{Binding LockDurationSeconds}"
+                                 Minimum="3"
+                                 Maximum="600"
+                                 Increment="1"
+                                 FormatString="0"
+                                 Width="130" />
+                  <TextBlock Text="seconds" Classes="hint" VerticalAlignment="Center" />
+                </StackPanel>
+              </StackPanel>
+            </Grid>
+            <TextBlock Text="Defaults are 20 minutes of work followed by 20 seconds of rest."
+                       Classes="hint" />
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card">
+          <StackPanel Spacing="16">
+            <TextBlock Text="LOCK SCREEN" Classes="section" />
+
+            <StackPanel Spacing="6">
+              <TextBlock Text="Message" />
+              <TextBox Text="{Binding Slogan}"
+                       MaxLength="160"
+                       Watermark="You are focusing too much" />
+            </StackPanel>
+
+            <StackPanel Spacing="10">
+              <TextBlock Text="Background color" />
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <Button Classes="swatch" Background="#000000" Tag="#000000" Click="ColorSwatch_Click" ToolTip.Tip="Black" />
+                <Button Classes="swatch" Background="#0B1220" Tag="#0B1220" Click="ColorSwatch_Click" ToolTip.Tip="Midnight" />
+                <Button Classes="swatch" Background="#0C1B14" Tag="#0C1B14" Click="ColorSwatch_Click" ToolTip.Tip="Forest" />
+                <Button Classes="swatch" Background="#1B1026" Tag="#1B1026" Click="ColorSwatch_Click" ToolTip.Tip="Plum" />
+                <Button Classes="swatch" Background="#211609" Tag="#211609" Click="ColorSwatch_Click" ToolTip.Tip="Amber" />
+                <Button Classes="swatch" Background="#F2F4F7" Tag="#F2F4F7" Click="ColorSwatch_Click" ToolTip.Tip="Light" />
+                <TextBox Text="{Binding BackgroundColorHex}"
+                         Width="120"
+                         MaxLength="7"
+                         VerticalAlignment="Center"
+                         Watermark="#000000" />
+              </StackPanel>
+              <TextBlock Text="Pick a swatch or type a six-digit hex color."
+                         Classes="hint" />
+            </StackPanel>
+
+            <Border Height="170"
+                    CornerRadius="12"
+                    Background="{Binding PreviewBrush}"
+                    BorderBrush="{StaticResource BorderBrush}"
+                    BorderThickness="1"
+                    ClipToBounds="True">
+              <Grid>
+                <StackPanel HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Spacing="10"
+                            Margin="30,20">
+                  <TextBlock Text="{Binding Slogan}"
+                             Foreground="{Binding PreviewForegroundBrush}"
+                             FontSize="24"
+                             FontWeight="SemiBold"
+                             TextAlignment="Center"
+                             TextWrapping="Wrap"
+                             MaxWidth="640" />
+                  <Border Width="40"
+                          Height="3"
+                          CornerRadius="2"
+                          HorizontalAlignment="Center"
+                          Opacity="0.6"
+                          Background="{Binding PreviewMutedBrush}" />
+                </StackPanel>
+                <TextBlock Text="{Binding PreviewCountdownText}"
+                           Foreground="{Binding PreviewMutedBrush}"
+                           FontSize="12"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Bottom"
+                           Margin="0,0,0,18" />
+              </Grid>
+            </Border>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card">
+          <StackPanel Spacing="12">
+            <TextBlock Text="BEHAVIOR" Classes="section" />
+            <CheckBox Content="Start with the system (runs minimized in the tray)"
+                      IsChecked="{Binding StartWithSystem}" />
+            <TextBlock Text="Closing this window keeps Eye Protection running in the tray. Launch the app again to reopen it."
+                       Classes="hint"
+                       TextWrapping="Wrap" />
+            <TextBlock Text="Windows and X11 block the keyboard and mouse during a break. A normal desktop app cannot block Ctrl+Alt+Del, and Wayland compositors may keep their own shortcuts active."
+                       Classes="hint"
+                       TextWrapping="Wrap" />
+            <TextBlock Text="{Binding SettingsPath}"
+                       Classes="hint"
+                       FontSize="11"
+                       TextWrapping="Wrap"
+                       Opacity="0.7" />
+          </StackPanel>
+        </Border>
+
+        <TextBlock Text="{Binding FeedbackMessage}"
+                   IsVisible="{Binding HasFeedback}"
+                   Foreground="{Binding FeedbackBrush}"
+                   FontSize="13"
+                   TextWrapping="Wrap" />
+      </StackPanel>
+    </ScrollViewer>
+
+    <Border Grid.Row="2"
+            Padding="28,16"
+            Background="#0E1319"
+            BorderBrush="{StaticResource BorderBrush}"
+            BorderThickness="0,1,0,0">
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel VerticalAlignment="Center" Spacing="2">
+          <TextBlock Text="{Binding StatusText}" FontWeight="SemiBold" />
+          <TextBlock Text="{Binding NextBreakText}" Classes="hint" />
+        </StackPanel>
+
+        <StackPanel Grid.Column="1"
+                    Orientation="Horizontal"
+                    Spacing="10"
+                    VerticalAlignment="Center">
+          <Button Content="Quit" Classes="ghost" Command="{Binding QuitCommand}" />
+          <Button Content="{Binding PauseButtonText}" Command="{Binding TogglePauseCommand}" />
+          <Button Content="Lock now" Command="{Binding LockNowCommand}" />
+          <Button Content="Save" Classes="accent" Command="{Binding SaveCommand}" />
+        </StackPanel>
+      </Grid>
+    </Border>
+  </Grid>
+</Window>
