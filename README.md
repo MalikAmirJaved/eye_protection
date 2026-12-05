@@ -107,6 +107,10 @@ The uninstaller removes the application. Personal settings and logs are left in
 
 ### Debian / Ubuntu
 
+Double-click `eye-protection_1.0.0_amd64.deb` in the file manager. Ubuntu opens
+the **App Center** with an **Install** button; other desktops use their normal
+package installer. The terminal equivalent is:
+
 ```bash
 sudo apt install ./eye-protection_1.0.0_amd64.deb
 ```

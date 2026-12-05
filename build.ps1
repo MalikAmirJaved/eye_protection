@@ -80,6 +80,22 @@ function Write-Utf8NoBom {
     [System.IO.File]::WriteAllText($Path, $Content, $encoding)
 }
 
+# Debian control files and Unix text files must end with a newline; dpkg
+# rejects the package with "missing final newline" otherwise.
+function Write-UnixText {
+    param(
+        [string]$Path,
+        [string]$Content
+    )
+
+    $text = $Content -replace "`r`n", "`n"
+    if (-not $text.EndsWith("`n")) {
+        $text += "`n"
+    }
+
+    Write-Utf8NoBom -Path $Path -Content $text
+}
+
 function Find-Iscc {
     $command = Get-Command iscc.exe -ErrorAction SilentlyContinue
     if ($command) {
@@ -177,7 +193,7 @@ function Build-Linux {
 #!/bin/sh
 exec /usr/lib/eye-protection/eye_protection "$@"
 '@
-    Write-Utf8NoBom (Join-Path $binDirectory 'eye_protection') ($launcher -replace "`r`n", "`n")
+    Write-UnixText (Join-Path $binDirectory 'eye_protection') $launcher
 
     $desktopEntry = @'
 [Desktop Entry]
@@ -191,7 +207,7 @@ Categories=Utility;
 Keywords=focus;break;eyes;screen;lock;
 StartupNotify=false
 '@
-    Write-Utf8NoBom (Join-Path $applicationsDirectory 'eye-protection.desktop') ($desktopEntry -replace "`r`n", "`n")
+    Write-UnixText (Join-Path $applicationsDirectory 'eye-protection.desktop') $desktopEntry
 
     Copy-Item (Join-Path $root 'src\EyeProtection\Assets\eye_protection.svg') (Join-Path $scalableIconDirectory 'eye-protection.svg') -Force
     Copy-Item (Join-Path $root 'src\EyeProtection\Assets\icon.png') (Join-Path $pngIconDirectory 'eye-protection.png') -Force
@@ -216,7 +232,7 @@ Description: Scheduled focus breaks with a locked screen
  During the break it blocks keyboard and mouse input on Windows and X11
  while leaving all running applications untouched.
 "@
-    Write-Utf8NoBom (Join-Path $controlDirectory 'control') ($control -replace "`r`n", "`n")
+    Write-UnixText (Join-Path $controlDirectory 'control') $control
 
     $postinst = @'
 #!/bin/sh
@@ -256,8 +272,8 @@ fi
 exit 0
 '@
 
-    Write-Utf8NoBom (Join-Path $controlDirectory 'postinst') ($postinst -replace "`r`n", "`n")
-    Write-Utf8NoBom (Join-Path $controlDirectory 'postrm') ($postrm -replace "`r`n", "`n")
+    Write-UnixText (Join-Path $controlDirectory 'postinst') $postinst
+    Write-UnixText (Join-Path $controlDirectory 'postrm') $postrm
 
     $debPackerProject = Join-Path $root 'tools\DebPacker\DebPacker.csproj'
     Invoke-DotNet @('build', $debPackerProject, '-c', 'Release', '-v', 'quiet')

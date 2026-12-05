@@ -40,6 +40,7 @@ internal static class Program
             var timestamp = GetTimestamp();
 
             WriteMd5Sums(root);
+            EnsureControlFilesEndWithNewline(root);
 
             var debianBinary = Encoding.ASCII.GetBytes("2.0\n");
             var controlTarGz = BuildControlTarGz(root, timestamp);
@@ -93,6 +94,21 @@ internal static class Program
             new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
     }
 
+    private static void EnsureControlFilesEndWithNewline(string root)
+    {
+        // dpkg rejects a package whose control file (or maintainer script) does
+        // not end with a newline: "end of file during value of field".
+        var controlRoot = Path.Combine(root, "DEBIAN");
+        foreach (var file in Directory.EnumerateFiles(controlRoot, "*", SearchOption.AllDirectories))
+        {
+            var data = File.ReadAllBytes(file);
+            if (data.Length > 0 && data[^1] != (byte)'\n')
+            {
+                File.AppendAllText(file, "\n", new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            }
+        }
+    }
+
     private static byte[] BuildControlTarGz(string root, DateTimeOffset timestamp)
     {
         var controlRoot = Path.Combine(root, "DEBIAN");
@@ -102,7 +118,7 @@ internal static class Program
 
         using var compressed = new MemoryStream();
         using (var gzip = new GZipStream(compressed, CompressionLevel.SmallestSize, leaveOpen: true))
-        using (var tar = new TarWriter(gzip, TarEntryFormat.Pax, leaveOpen: true))
+        using (var tar = new TarWriter(gzip, TarEntryFormat.Ustar, leaveOpen: true))
         {
             foreach (var file in files)
             {
@@ -124,7 +140,7 @@ internal static class Program
     {
         using var compressed = new MemoryStream();
         using (var gzip = new GZipStream(compressed, CompressionLevel.SmallestSize, leaveOpen: true))
-        using (var tar = new TarWriter(gzip, TarEntryFormat.Pax, leaveOpen: true))
+        using (var tar = new TarWriter(gzip, TarEntryFormat.Ustar, leaveOpen: true))
         {
             AddDirectoryEntry(tar, "./", timestamp);
 
@@ -191,7 +207,7 @@ internal static class Program
 
     private static void AddFileEntry(TarWriter tar, string file, string entryName, UnixFileMode mode, DateTimeOffset timestamp)
     {
-        var entry = new PaxTarEntry(TarEntryType.RegularFile, entryName)
+        var entry = new UstarTarEntry(TarEntryType.RegularFile, entryName)
         {
             DataStream = File.OpenRead(file),
             Mode = mode,
@@ -208,7 +224,7 @@ internal static class Program
 
     private static void AddDirectoryEntry(TarWriter tar, string entryName, DateTimeOffset timestamp)
     {
-        var entry = new PaxTarEntry(TarEntryType.Directory, entryName)
+        var entry = new UstarTarEntry(TarEntryType.Directory, entryName)
         {
             Mode = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute |
                    UnixFileMode.GroupRead | UnixFileMode.GroupExecute |
