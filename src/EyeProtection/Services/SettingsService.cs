@@ -89,6 +89,12 @@ public sealed class SettingsService
             normalizedColor = AppSettings.DefaultBackgroundColor;
         }
 
+        var foregroundColor = string.Empty;
+        if (ColorUtility.TryNormalizeHex(settings.ForegroundColor, out var normalizedForeground))
+        {
+            foregroundColor = normalizedForeground;
+        }
+
         return new AppSettings
         {
             SchemaVersion = AppSettings.CurrentSchemaVersion,
@@ -102,6 +108,8 @@ public sealed class SettingsService
                 AppSettings.MinLockDurationSeconds,
                 AppSettings.MaxLockDurationSeconds),
             BackgroundColor = normalizedColor,
+            ForegroundColor = foregroundColor,
+            Theme = ThemeService.Normalize(settings.Theme),
             StartWithSystem = settings.StartWithSystem
         };
     }

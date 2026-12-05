@@ -1,25 +1,66 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="EyeProtection.App"
-             RequestedThemeVariant="Dark">
+             RequestedThemeVariant="Default">
 
   <Application.Resources>
-    <SolidColorBrush x:Key="AppBackgroundBrush" Color="#0B0E12" />
-    <SolidColorBrush x:Key="SurfaceBrush" Color="#111820" />
-    <SolidColorBrush x:Key="SurfaceRaisedBrush" Color="#18212B" />
-    <SolidColorBrush x:Key="BorderBrush" Color="#222C38" />
-    <SolidColorBrush x:Key="TextBrush" Color="#E8EEF5" />
-    <SolidColorBrush x:Key="MutedBrush" Color="#8C9AA8" />
-    <SolidColorBrush x:Key="AccentBrush" Color="#4FD1C5" />
-    <SolidColorBrush x:Key="AccentStrongBrush" Color="#2BB3A3" />
-    <SolidColorBrush x:Key="WarningBackgroundBrush" Color="#2C2414" />
-    <SolidColorBrush x:Key="WarningBorderBrush" Color="#6B5420" />
-    <SolidColorBrush x:Key="WarningTextBrush" Color="#E8C77A" />
-    <SolidColorBrush x:Key="ErrorTextBrush" Color="#FF7B72" />
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="AppBackgroundBrush" Color="#0B0E12" />
+          <SolidColorBrush x:Key="HeaderBrush" Color="#0E1319" />
+          <SolidColorBrush x:Key="SurfaceBrush" Color="#111820" />
+          <SolidColorBrush x:Key="SurfaceRaisedBrush" Color="#18212B" />
+          <SolidColorBrush x:Key="BorderBrush" Color="#222C38" />
+          <SolidColorBrush x:Key="TextBrush" Color="#E8EEF5" />
+          <SolidColorBrush x:Key="MutedBrush" Color="#8C9AA8" />
+          <SolidColorBrush x:Key="AccentBrush" Color="#4FD1C5" />
+          <SolidColorBrush x:Key="AccentStrongBrush" Color="#2BB3A3" />
+          <SolidColorBrush x:Key="AccentHoverBrush" Color="#3EC7B7" />
+          <SolidColorBrush x:Key="AccentPressedBrush" Color="#26A191" />
+          <SolidColorBrush x:Key="AccentButtonForegroundBrush" Color="#04110F" />
+          <SolidColorBrush x:Key="ButtonHoverBrush" Color="#222D3A" />
+          <SolidColorBrush x:Key="ButtonHoverBorderBrush" Color="#33404F" />
+          <SolidColorBrush x:Key="ButtonPressedBrush" Color="#2A3746" />
+          <SolidColorBrush x:Key="GhostHoverBrush" Color="#18212B" />
+          <SolidColorBrush x:Key="SwatchBorderBrush" Color="#3A4756" />
+          <SolidColorBrush x:Key="WarningBackgroundBrush" Color="#2C2414" />
+          <SolidColorBrush x:Key="WarningBorderBrush" Color="#6B5420" />
+          <SolidColorBrush x:Key="WarningTextBrush" Color="#E8C77A" />
+          <SolidColorBrush x:Key="ErrorTextBrush" Color="#FF7B72" />
+          <SolidColorBrush x:Key="SelectionBrush" Color="#334FD1C5" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="AppBackgroundBrush" Color="#F3F5F7" />
+          <SolidColorBrush x:Key="HeaderBrush" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="SurfaceRaisedBrush" Color="#E7ECEF" />
+          <SolidColorBrush x:Key="BorderBrush" Color="#D5DDE3" />
+          <SolidColorBrush x:Key="TextBrush" Color="#12171C" />
+          <SolidColorBrush x:Key="MutedBrush" Color="#4A5966" />
+          <SolidColorBrush x:Key="AccentBrush" Color="#0F766E" />
+          <SolidColorBrush x:Key="AccentStrongBrush" Color="#0F766E" />
+          <SolidColorBrush x:Key="AccentHoverBrush" Color="#0C615B" />
+          <SolidColorBrush x:Key="AccentPressedBrush" Color="#0A524D" />
+          <SolidColorBrush x:Key="AccentButtonForegroundBrush" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="ButtonHoverBrush" Color="#E3E9ED" />
+          <SolidColorBrush x:Key="ButtonHoverBorderBrush" Color="#C5D0D8" />
+          <SolidColorBrush x:Key="ButtonPressedBrush" Color="#D5DEE4" />
+          <SolidColorBrush x:Key="GhostHoverBrush" Color="#E6EBEE" />
+          <SolidColorBrush x:Key="SwatchBorderBrush" Color="#C5D0D8" />
+          <SolidColorBrush x:Key="WarningBackgroundBrush" Color="#FFF6E0" />
+          <SolidColorBrush x:Key="WarningBorderBrush" Color="#E4C56A" />
+          <SolidColorBrush x:Key="WarningTextBrush" Color="#6B4E10" />
+          <SolidColorBrush x:Key="ErrorTextBrush" Color="#B42318" />
+          <SolidColorBrush x:Key="SelectionBrush" Color="#330F766E" />
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+    </ResourceDictionary>
   </Application.Resources>
 
   <Application.Styles>
     <FluentTheme />
+    <StyleInclude Source="avares://Avalonia.Controls.ColorPicker/Themes/Fluent/Fluent.xaml" />
 
     <Style Selector="Window">
       <Setter Property="FontFamily" Value="Inter, Segoe UI, Noto Sans, sans-serif" />
@@ -27,33 +68,31 @@
     </Style>
 
     <Style Selector="TextBlock">
-      <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
     </Style>
 
-    <Style Selector="TextBlock.section">
-      <Setter Property="FontSize" Value="11" />
-      <Setter Property="FontWeight" Value="Bold" />
-      <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
-      <Setter Property="LetterSpacing" Value="1.4" />
+    <Style Selector="TextBlock.heading">
+      <Setter Property="FontSize" Value="16" />
+      <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
 
     <Style Selector="TextBlock.hint">
       <Setter Property="FontSize" Value="12" />
-      <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
     </Style>
 
     <Style Selector="Border.card">
-      <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
-      <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
+      <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="12" />
       <Setter Property="Padding" Value="20" />
     </Style>
 
-    <Style Selector="Button">
-      <Setter Property="Background" Value="{StaticResource SurfaceRaisedBrush}" />
-      <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
-      <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
+    <Style Selector="Button:not(DropDownButton)">
+      <Setter Property="Background" Value="{DynamicResource SurfaceRaisedBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="8" />
       <Setter Property="Padding" Value="16,9" />
@@ -62,40 +101,44 @@
       <Setter Property="Cursor" Value="Hand" />
     </Style>
 
-    <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="#222D3A" />
-      <Setter Property="BorderBrush" Value="#33404F" />
+    <Style Selector="Button:not(DropDownButton):focus /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
     </Style>
 
-    <Style Selector="Button:pressed /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="#2A3746" />
+    <Style Selector="Button:not(DropDownButton):pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource ButtonHoverBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource ButtonHoverBorderBrush}" />
+    </Style>
+
+    <Style Selector="Button:not(DropDownButton):pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource ButtonPressedBrush}" />
     </Style>
 
     <Style Selector="Button.accent">
-      <Setter Property="Background" Value="{StaticResource AccentStrongBrush}" />
-      <Setter Property="Foreground" Value="#04110F" />
-      <Setter Property="BorderBrush" Value="{StaticResource AccentStrongBrush}" />
+      <Setter Property="Background" Value="{DynamicResource AccentStrongBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource AccentButtonForegroundBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentStrongBrush}" />
       <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
 
     <Style Selector="Button.accent:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="#3EC7B7" />
-      <Setter Property="BorderBrush" Value="#3EC7B7" />
+      <Setter Property="Background" Value="{DynamicResource AccentHoverBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentHoverBrush}" />
     </Style>
 
     <Style Selector="Button.accent:pressed /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="#26A191" />
-      <Setter Property="BorderBrush" Value="#26A191" />
+      <Setter Property="Background" Value="{DynamicResource AccentPressedBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentPressedBrush}" />
     </Style>
 
     <Style Selector="Button.ghost">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderBrush" Value="Transparent" />
-      <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
     </Style>
 
     <Style Selector="Button.ghost:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="#18212B" />
+      <Setter Property="Background" Value="{DynamicResource GhostHoverBrush}" />
       <Setter Property="BorderBrush" Value="Transparent" />
     </Style>
 
@@ -106,19 +149,29 @@
       <Setter Property="MinHeight" Value="34" />
       <Setter Property="Padding" Value="0" />
       <Setter Property="CornerRadius" Value="9" />
-      <Setter Property="BorderBrush" Value="#3A4756" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SwatchBorderBrush}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="Cursor" Value="Hand" />
     </Style>
 
     <Style Selector="Button.swatch:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="Transparent" />
-      <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+    </Style>
+
+    <Style Selector="Button.swatch.selected">
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+      <Setter Property="BorderThickness" Value="2" />
     </Style>
 
     <Style Selector="TextBox">
       <Setter Property="CornerRadius" Value="8" />
       <Setter Property="Padding" Value="10,9" />
+      <Setter Property="CaretBrush" Value="{DynamicResource AccentBrush}" />
+      <Setter Property="SelectionBrush" Value="{DynamicResource SelectionBrush}" />
+    </Style>
+
+    <Style Selector="TextBox:focus /template/ Border#PART_BorderElement">
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
     </Style>
 
     <Style Selector="NumericUpDown">
@@ -126,7 +179,16 @@
     </Style>
 
     <Style Selector="CheckBox">
-      <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+    </Style>
+
+    <Style Selector="RadioButton">
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+
+    <Style Selector="ToggleSwitch">
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
     </Style>
   </Application.Styles>
 </Application>

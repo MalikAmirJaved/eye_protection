@@ -22,6 +22,7 @@ public sealed class AppController : IDisposable
     private NativeMenuItem? _pauseMenuItem;
     private bool _disposed;
     private bool _quitting;
+    private bool _restoreSettingsAfterLock;
 
     public AppController()
     {
@@ -95,6 +96,7 @@ public sealed class AppController : IDisposable
         }
 
         Settings = normalized;
+        ThemeService.Apply(normalized.Theme);
         Timer.Interval = TimeSpan.FromMinutes(normalized.IntervalMinutes);
         Timer.LockDuration = TimeSpan.FromSeconds(normalized.LockDurationSeconds);
         Timer.ResetSchedule();
@@ -105,6 +107,61 @@ public sealed class AppController : IDisposable
             return startupError ?? "The start-with-system setting could not be updated.";
         }
 
+        return null;
+    }
+
+    /// <summary>
+    /// Persists only the sign-in flag and updates the platform startup entry.
+    /// The break schedule is left alone.
+    /// </summary>
+    public string? SetStartWithSystem(bool enabled)
+    {
+        var updated = Settings.Clone();
+        updated.StartWithSystem = enabled;
+        var normalized = SettingsService.Normalize(updated);
+
+        try
+        {
+            _settingsService.Save(normalized);
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Could not save the sign-in setting.", ex);
+            return "The sign-in setting could not be saved: " + ex.Message;
+        }
+
+        Settings = normalized;
+
+        if (!_startupService.TrySetEnabled(normalized.StartWithSystem, out var startupError))
+        {
+            return startupError ?? "The sign-in entry could not be updated.";
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Persists the settings-window theme and applies it immediately.
+    /// The break schedule is left alone.
+    /// </summary>
+    public string? SetTheme(string theme)
+    {
+        var updated = Settings.Clone();
+        updated.Theme = ThemeService.Normalize(theme);
+        var normalized = SettingsService.Normalize(updated);
+
+        try
+        {
+            _settingsService.Save(normalized);
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Could not save the appearance setting.", ex);
+            return "The appearance setting could not be saved: " + ex.Message;
+        }
+
+        Settings = normalized;
+        ThemeService.Apply(normalized.Theme);
         return null;
     }
 
@@ -153,12 +210,37 @@ public sealed class AppController : IDisposable
 
     private void OnLockStarted(object? sender, LockStartedEventArgs e)
     {
-        LockManager.Start(e.Duration);
+        LockManager.Start(e.Duration, HideSettingsForLock);
     }
 
     private void OnLockEnded(object? sender, EventArgs e)
     {
         LockManager.Stop();
+        if (!_restoreSettingsAfterLock || _quitting)
+        {
+            _restoreSettingsAfterLock = false;
+            return;
+        }
+
+        _restoreSettingsAfterLock = false;
+        _window?.ShowSettings();
+    }
+
+    private void HideSettingsForLock()
+    {
+        if (_window is not { IsVisible: true })
+        {
+            _restoreSettingsAfterLock = false;
+            return;
+        }
+
+        _restoreSettingsAfterLock = true;
+        var handle = _window.TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
+        _window.Hide();
+        // Hide() does not always unmap the X11 window under XWayland, so the
+        // settings window can stay painted above the lock screen.
+        InputBlocker.WithdrawWindow(handle);
+        Log.Info($"Hid the settings window for the lock (visible={_window.IsVisible}, xid=0x{handle:X}).");
     }
 
     private void OnTimerTick(object? sender, FocusTickEventArgs e)

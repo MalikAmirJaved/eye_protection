@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Platform;
+using Avalonia.Threading;
 using EyeProtection.Models;
 using EyeProtection.Services.Platform;
 using EyeProtection.ViewModels;
@@ -18,6 +19,7 @@ public sealed class LockManager : IDisposable
     private readonly Func<Screens?> _screensProvider;
     private readonly IInputBlocker _inputBlocker;
     private readonly List<LockWindow> _windows = new();
+    private readonly List<DispatcherTimer> _refitTimers = new();
 
     private AppSettings _settings;
     private TimeSpan _currentDuration;
@@ -33,7 +35,7 @@ public sealed class LockManager : IDisposable
 
     public bool IsActive => _active;
 
-    public void Start(TimeSpan duration)
+    public void Start(TimeSpan duration, Action? onWindowsShown = null)
     {
         if (_active || _disposed)
         {
@@ -65,7 +67,28 @@ public sealed class LockManager : IDisposable
 
         try
         {
-            _inputBlocker.Activate();
+            onWindowsShown?.Invoke();
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Could not prepare the desktop for the lock screen.", ex);
+        }
+
+        var primary = created[^1];
+        // Raise again after other windows are withdrawn. Doing it earlier lets
+        // the settings window stay above the overlay.
+        var primaryScreen = _screensProvider()?.Primary;
+        if (primaryScreen is not null)
+        {
+            FitNative(primary, primaryScreen);
+        }
+
+        primary.Activate();
+
+        try
+        {
+            var handle = primary.TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
+            _inputBlocker.Activate(handle);
         }
         catch (Exception ex)
         {
@@ -122,6 +145,12 @@ public sealed class LockManager : IDisposable
             Log.Error("Could not release the input blocker.", ex);
         }
 
+        foreach (var timer in _refitTimers)
+        {
+            timer.Stop();
+        }
+
+        _refitTimers.Clear();
         CloseWindows(_windows);
         _windows.Clear();
     }
@@ -158,19 +187,41 @@ public sealed class LockManager : IDisposable
         var viewModel = new LockScreenViewModel();
         viewModel.ApplySettings(_settings);
 
-        return new LockWindow
+        var window = new LockWindow
         {
             DataContext = viewModel,
             WindowStartupLocation = WindowStartupLocation.Manual
         };
+
+        // Avalonia turns CanResize=false into X11 min=max size hints. GNOME then
+        // refuses to grow the window, so a fullscreen request stays at the default
+        // 75% size (on this machine, 1440x733 at +10+10) and the rest of the
+        // desktop stays clickable. Keep resizing enabled and pin the size ourselves.
+        window.CanResize = true;
+        return window;
     }
 
     private LockWindow CreateFullscreenWindow()
     {
         var window = CreateWindow();
         window.ReassertFocus = true;
-        window.WindowState = WindowState.FullScreen;
+
+        var screen = _screensProvider()?.Primary;
+        if (screen is not null)
+        {
+            CoverScreen(window, screen);
+        }
+
         window.Show();
+
+        if (screen is not null)
+        {
+            CoverScreen(window, screen);
+            FitNative(window, screen);
+            ScheduleRefit(window, screen);
+        }
+
+        window.WindowState = WindowState.FullScreen;
         window.Activate();
         return window;
     }
@@ -178,18 +229,60 @@ public sealed class LockManager : IDisposable
     private LockWindow CreatePositionedWindow(Screen screen)
     {
         var window = CreateWindow();
-        var bounds = screen.Bounds;
-        var scaling = screen.Scaling <= 0 ? 1.0 : screen.Scaling;
-
-        window.Position = new PixelPoint(bounds.X, bounds.Y);
-        window.Width = Math.Max(1, bounds.Width / scaling);
-        window.Height = Math.Max(1, bounds.Height / scaling);
+        CoverScreen(window, screen);
         window.Show();
-
-        // Re-apply after the platform window exists so multi-DPI setups land correctly.
-        window.Position = new PixelPoint(bounds.X, bounds.Y);
+        CoverScreen(window, screen);
+        FitNative(window, screen);
         window.Activate();
         return window;
+    }
+
+    private static void CoverScreen(LockWindow window, Screen screen)
+    {
+        var bounds = screen.Bounds;
+        var scaling = screen.Scaling <= 0 ? 1.0 : screen.Scaling;
+        var width = Math.Max(1, bounds.Width / scaling);
+        var height = Math.Max(1, bounds.Height / scaling);
+
+        window.Position = new PixelPoint(bounds.X, bounds.Y);
+        window.MinWidth = width;
+        window.MinHeight = height;
+        window.MaxWidth = width;
+        window.MaxHeight = height;
+        window.Width = width;
+        window.Height = height;
+    }
+
+    private void FitNative(LockWindow window, Screen screen)
+    {
+        var handle = window.TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
+        var bounds = screen.Bounds;
+        _inputBlocker.FitLockWindow(handle, bounds.X, bounds.Y, bounds.Width, bounds.Height);
+    }
+
+    private void ScheduleRefit(LockWindow window, Screen screen)
+    {
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            _refitTimers.Remove(timer);
+            if (_disposed || !window.IsVisible)
+            {
+                return;
+            }
+
+            CoverScreen(window, screen);
+            FitNative(window, screen);
+            if (window.WindowState != WindowState.FullScreen)
+            {
+                window.WindowState = WindowState.FullScreen;
+            }
+
+            window.Activate();
+        };
+        _refitTimers.Add(timer);
+        timer.Start();
     }
 
     private static void CloseWindows(IEnumerable<LockWindow> windows)

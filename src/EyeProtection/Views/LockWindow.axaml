@@ -15,38 +15,42 @@
   <Grid>
     <StackPanel HorizontalAlignment="Center"
                 VerticalAlignment="Center"
-                MaxWidth="1000"
-                Margin="48,48,48,120"
-                Spacing="26">
+                MaxWidth="920"
+                Margin="48"
+                Spacing="18">
       <TextBlock Text="{Binding Slogan}"
                  Foreground="{Binding ForegroundBrush}"
-                 FontSize="54"
+                 FontSize="42"
                  FontWeight="SemiBold"
                  TextAlignment="Center"
                  TextWrapping="Wrap" />
-      <Border Width="56"
-              Height="4"
+      <Border Width="48"
+              Height="3"
               CornerRadius="2"
               HorizontalAlignment="Center"
               Background="{Binding AccentBrush}" />
-    </StackPanel>
-
-    <StackPanel HorizontalAlignment="Center"
-                VerticalAlignment="Bottom"
-                Margin="32,0,32,44"
-                Spacing="12">
+      <TextBlock Text="{Binding CountdownClock}"
+                 Foreground="{Binding ForegroundBrush}"
+                 FontSize="84"
+                 FontWeight="SemiBold"
+                 FontFeatures="tnum"
+                 TextAlignment="Center"
+                 HorizontalAlignment="Center"
+                 Margin="0,8,0,0" />
       <TextBlock Text="{Binding CountdownText}"
                  Foreground="{Binding MutedBrush}"
-                 FontSize="17"
+                 FontSize="16"
                  TextAlignment="Center"
                  HorizontalAlignment="Center" />
-      <ProgressBar Width="340"
-                   Height="4"
-                   Minimum="0"
-                   Maximum="100"
-                   Value="{Binding RemainingPercent}"
-                   Foreground="{Binding AccentBrush}"
-                   Background="#22FFFFFF" />
     </StackPanel>
+
+    <ProgressBar Height="4"
+                 Margin="0"
+                 VerticalAlignment="Bottom"
+                 Minimum="0"
+                 Maximum="100"
+                 Value="{Binding RemainingPercent}"
+                 Foreground="{Binding AccentBrush}"
+                 Background="#22FFFFFF" />
   </Grid>
 </Window>

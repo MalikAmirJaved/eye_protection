@@ -24,6 +24,7 @@ public partial class App : Application
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
 
             Controller = new AppController();
+            ThemeService.Apply(Controller.Settings.Theme);
             var viewModel = new SettingsViewModel(Controller);
             var window = new SettingsWindow
             {

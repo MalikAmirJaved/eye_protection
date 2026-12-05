@@ -1,6 +1,5 @@
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.Interactivity;
 using EyeProtection.ViewModels;
 
 namespace EyeProtection.Views;
@@ -57,13 +56,5 @@ public partial class SettingsWindow : Window
         }
 
         base.OnKeyDown(e);
-    }
-
-    private void ColorSwatch_Click(object? sender, RoutedEventArgs e)
-    {
-        if (sender is Button { Tag: string hex } && DataContext is SettingsViewModel viewModel)
-        {
-            viewModel.SelectColor(hex);
-        }
     }
 }

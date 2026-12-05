@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Windows.Input;
 using Avalonia.Media;
@@ -18,7 +19,15 @@ public sealed class SettingsViewModel : ObservableObject, IDisposable
     private decimal _intervalMinutes = AppSettings.DefaultIntervalMinutes;
     private decimal _lockDurationSeconds = AppSettings.DefaultLockDurationSeconds;
     private string _backgroundColorHex = AppSettings.DefaultBackgroundColor;
+    private string _textColorHex = string.Empty;
+    private string _theme = AppSettings.ThemeSystem;
+    private bool _useCustomTextColor;
     private bool _startWithSystem;
+    private Color _backgroundColor = Colors.Black;
+    private Color _textColor = Colors.White;
+    private bool _syncingColor;
+    private bool _applyingTheme;
+    private bool _ready;
     private IBrush _previewBrush = Brushes.Black;
     private IBrush _previewForegroundBrush = Brushes.White;
     private IBrush _previewMutedBrush = new SolidColorBrush(Color.FromRgb(0xA7, 0xB3, 0xC0));
@@ -29,6 +38,7 @@ public sealed class SettingsViewModel : ObservableObject, IDisposable
     private string _feedbackMessage = string.Empty;
     private bool _feedbackIsError;
     private bool _disposed;
+    private bool _applyingStartup;
 
     public SettingsViewModel(AppController controller)
     {
@@ -38,6 +48,23 @@ public sealed class SettingsViewModel : ObservableObject, IDisposable
         TogglePauseCommand = new RelayCommand(TogglePause);
         LockNowCommand = new RelayCommand(() => _controller.Timer.LockNow());
         QuitCommand = new RelayCommand(_controller.Quit);
+        SelectSwatchCommand = new RelayCommand<string>(hex =>
+        {
+            if (!string.IsNullOrWhiteSpace(hex))
+            {
+                SelectColor(hex);
+            }
+        });
+
+        ColorChoices = new[]
+        {
+            new ColorChoice("#000000", "Black"),
+            new ColorChoice("#0B1220", "Midnight"),
+            new ColorChoice("#0C1B14", "Forest"),
+            new ColorChoice("#1B1026", "Plum"),
+            new ColorChoice("#211609", "Amber"),
+            new ColorChoice("#F2F4F7", "Light")
+        };
 
         _feedbackTimer = new DispatcherTimer
         {
@@ -50,29 +77,54 @@ public sealed class SettingsViewModel : ObservableObject, IDisposable
         };
 
         LoadFromSettings(_controller.Settings);
+        UpdateSwatchSelection();
 
         _controller.Timer.StateChanged += OnTimerStateChanged;
         _controller.Timer.Tick += OnTimerTick;
 
         UpdatePreviewBrush();
         RefreshStatus();
+        _ready = true;
     }
 
     public ICommand SaveCommand { get; }
     public ICommand TogglePauseCommand { get; }
     public ICommand LockNowCommand { get; }
     public ICommand QuitCommand { get; }
+    public ICommand SelectSwatchCommand { get; }
+
+    public IReadOnlyList<ColorChoice> ColorChoices { get; }
+
+    public string StartupDetail { get; } = OperatingSystem.IsWindows()
+        ? "Saves a Windows sign-in entry. Eye Protection opens in the tray."
+        : OperatingSystem.IsLinux()
+            ? "Saves a Linux sign-in entry. Eye Protection opens in the tray."
+            : OperatingSystem.IsMacOS()
+                ? "Saves a macOS login item. Eye Protection opens in the tray."
+                : "This system cannot start Eye Protection at sign-in.";
 
     public string Slogan
     {
         get => _slogan;
-        set => SetProperty(ref _slogan, value);
+        set
+        {
+            if (SetProperty(ref _slogan, value))
+            {
+                NotifyDirty();
+            }
+        }
     }
 
     public decimal IntervalMinutes
     {
         get => _intervalMinutes;
-        set => SetProperty(ref _intervalMinutes, value);
+        set
+        {
+            if (SetProperty(ref _intervalMinutes, value))
+            {
+                NotifyDirty();
+            }
+        }
     }
 
     public decimal LockDurationSeconds
@@ -83,6 +135,7 @@ public sealed class SettingsViewModel : ObservableObject, IDisposable
             if (SetProperty(ref _lockDurationSeconds, value))
             {
                 PreviewCountdownText = BuildCountdownPreview(value);
+                NotifyDirty();
             }
         }
     }
@@ -94,15 +147,126 @@ public sealed class SettingsViewModel : ObservableObject, IDisposable
         {
             if (SetProperty(ref _backgroundColorHex, value))
             {
+                SyncBackgroundFromHex();
                 UpdatePreviewBrush();
+                UpdateSwatchSelection();
+                NotifyDirty();
             }
         }
+    }
+
+    public HsvColor BackgroundHsv
+    {
+        get => _backgroundColor.ToHsv();
+        set => ApplyPickedColor(value, isText: false);
+    }
+
+    public string TextColorHex
+    {
+        get => _textColorHex;
+        set
+        {
+            if (SetProperty(ref _textColorHex, value))
+            {
+                SyncTextFromHex();
+                UpdatePreviewBrush();
+                NotifyDirty();
+            }
+        }
+    }
+
+    public HsvColor TextHsv
+    {
+        get => _textColor.ToHsv();
+        set => ApplyPickedColor(value, isText: true);
+    }
+
+    public bool UseCustomTextColor
+    {
+        get => _useCustomTextColor;
+        set
+        {
+            if (!SetProperty(ref _useCustomTextColor, value))
+            {
+                return;
+            }
+
+            if (value && string.IsNullOrWhiteSpace(_textColorHex))
+            {
+                var automatic = ColorUtility.ForegroundFor(ColorUtility.Parse(BackgroundColorHex, Colors.Black));
+                TextColorHex = ColorUtility.ToHex(automatic);
+            }
+
+            UpdatePreviewBrush();
+            NotifyDirty();
+        }
+    }
+
+    public bool IsSystemTheme
+    {
+        get => _theme == AppSettings.ThemeSystem;
+        set => SelectTheme(value, AppSettings.ThemeSystem);
+    }
+
+    public bool IsDarkTheme
+    {
+        get => _theme == AppSettings.ThemeDark;
+        set => SelectTheme(value, AppSettings.ThemeDark);
+    }
+
+    public bool IsLightTheme
+    {
+        get => _theme == AppSettings.ThemeLight;
+        set => SelectTheme(value, AppSettings.ThemeLight);
     }
 
     public bool StartWithSystem
     {
         get => _startWithSystem;
-        set => SetProperty(ref _startWithSystem, value);
+        set
+        {
+            if (!SetProperty(ref _startWithSystem, value) || _applyingStartup)
+            {
+                return;
+            }
+
+            var error = _controller.SetStartWithSystem(value);
+            if (error is not null)
+            {
+                ShowError(error);
+                _applyingStartup = true;
+                _startWithSystem = _controller.Settings.StartWithSystem;
+                OnPropertyChanged(nameof(StartWithSystem));
+                _applyingStartup = false;
+                return;
+            }
+
+            ShowSuccess(value
+                ? "Saved. Eye Protection will open when you sign in."
+                : "Saved. Eye Protection will stay off at sign-in.");
+        }
+    }
+
+    public bool HasUnsavedChanges
+    {
+        get
+        {
+            var saved = _controller.Settings;
+            var interval = (int)Math.Round(IntervalMinutes, MidpointRounding.AwayFromZero);
+            var duration = (int)Math.Round(LockDurationSeconds, MidpointRounding.AwayFromZero);
+            var colorMatches = ColorUtility.TryNormalizeHex(BackgroundColorHex, out var hex) &&
+                               string.Equals(hex, saved.BackgroundColor, StringComparison.OrdinalIgnoreCase);
+            var draftText = UseCustomTextColor && ColorUtility.TryNormalizeHex(TextColorHex, out var textHex)
+                ? textHex
+                : string.Empty;
+            var savedText = saved.ForegroundColor ?? string.Empty;
+
+            return !string.Equals(Slogan.Trim(), saved.Slogan, StringComparison.Ordinal) ||
+                   interval != saved.IntervalMinutes ||
+                   duration != saved.LockDurationSeconds ||
+                   !colorMatches ||
+                   !string.Equals(draftText, savedText, StringComparison.OrdinalIgnoreCase);
+        }
     }
 
     public IBrush PreviewBrush
@@ -173,9 +337,23 @@ public sealed class SettingsViewModel : ObservableObject, IDisposable
 
     public bool HasFeedback => !string.IsNullOrWhiteSpace(FeedbackMessage);
 
-    public IBrush FeedbackBrush => FeedbackIsError
-        ? new SolidColorBrush(Color.FromRgb(0xFF, 0x7B, 0x72))
-        : new SolidColorBrush(Color.FromRgb(0x4F, 0xD1, 0xC5));
+    public IBrush FeedbackBrush
+    {
+        get
+        {
+            var light = Avalonia.Application.Current?.ActualThemeVariant == Avalonia.Styling.ThemeVariant.Light;
+            if (FeedbackIsError)
+            {
+                return new SolidColorBrush(light
+                    ? Color.FromRgb(0xB4, 0x23, 0x18)
+                    : Color.FromRgb(0xFF, 0x7B, 0x72));
+            }
+
+            return new SolidColorBrush(light
+                ? Color.FromRgb(0x0F, 0x76, 0x6E)
+                : Color.FromRgb(0x4F, 0xD1, 0xC5));
+        }
+    }
 
     public string PlatformWarning => _controller.InputBlocker.Warning ?? string.Empty;
 
@@ -196,6 +374,13 @@ public sealed class SettingsViewModel : ObservableObject, IDisposable
         _intervalMinutes = settings.IntervalMinutes;
         _lockDurationSeconds = settings.LockDurationSeconds;
         _backgroundColorHex = settings.BackgroundColor;
+        _backgroundColor = ColorUtility.Parse(settings.BackgroundColor, Colors.Black);
+        _textColorHex = settings.ForegroundColor ?? string.Empty;
+        _useCustomTextColor = ColorUtility.TryNormalizeHex(_textColorHex, out _);
+        _textColor = _useCustomTextColor
+            ? ColorUtility.Parse(_textColorHex, Colors.White)
+            : ColorUtility.ForegroundFor(_backgroundColor);
+        _theme = ThemeService.Normalize(settings.Theme);
         _startWithSystem = settings.StartWithSystem;
         _previewCountdownText = BuildCountdownPreview(_lockDurationSeconds);
     }
@@ -242,6 +427,8 @@ public sealed class SettingsViewModel : ObservableObject, IDisposable
             IntervalMinutes = interval,
             LockDurationSeconds = duration,
             BackgroundColor = BackgroundColorHex,
+            ForegroundColor = UseCustomTextColor ? TextColorHex : string.Empty,
+            Theme = _theme,
             StartWithSystem = StartWithSystem
         };
 
@@ -257,18 +444,46 @@ public sealed class SettingsViewModel : ObservableObject, IDisposable
         _intervalMinutes = saved.IntervalMinutes;
         _lockDurationSeconds = saved.LockDurationSeconds;
         _backgroundColorHex = saved.BackgroundColor;
+        _backgroundColor = ColorUtility.Parse(saved.BackgroundColor, Colors.Black);
+        _textColorHex = saved.ForegroundColor ?? string.Empty;
+        _useCustomTextColor = ColorUtility.TryNormalizeHex(_textColorHex, out _);
+        _textColor = _useCustomTextColor
+            ? ColorUtility.Parse(_textColorHex, Colors.White)
+            : ColorUtility.ForegroundFor(_backgroundColor);
+        _theme = ThemeService.Normalize(saved.Theme);
         _startWithSystem = saved.StartWithSystem;
 
         OnPropertyChanged(nameof(Slogan));
         OnPropertyChanged(nameof(IntervalMinutes));
         OnPropertyChanged(nameof(LockDurationSeconds));
         OnPropertyChanged(nameof(BackgroundColorHex));
+        OnPropertyChanged(nameof(BackgroundHsv));
+        OnPropertyChanged(nameof(TextColorHex));
+        OnPropertyChanged(nameof(TextHsv));
+        OnPropertyChanged(nameof(UseCustomTextColor));
+        OnPropertyChanged(nameof(IsSystemTheme));
+        OnPropertyChanged(nameof(IsDarkTheme));
+        OnPropertyChanged(nameof(IsLightTheme));
         OnPropertyChanged(nameof(StartWithSystem));
         OnPropertyChanged(nameof(PreviewCountdownText));
 
         UpdatePreviewBrush();
+        UpdateSwatchSelection();
         RefreshStatus();
+        NotifyDirty();
         ShowSuccess("Settings saved.");
+    }
+
+    private void NotifyDirty() => OnPropertyChanged(nameof(HasUnsavedChanges));
+
+    private void UpdateSwatchSelection()
+    {
+        var current = ColorUtility.TryNormalizeHex(BackgroundColorHex, out var hex) ? hex : null;
+        foreach (var choice in ColorChoices)
+        {
+            choice.IsSelected = current is not null &&
+                                string.Equals(choice.Hex, current, StringComparison.OrdinalIgnoreCase);
+        }
     }
 
     private void TogglePause()
@@ -280,9 +495,109 @@ public sealed class SettingsViewModel : ObservableObject, IDisposable
     private void UpdatePreviewBrush()
     {
         var color = ColorUtility.Parse(BackgroundColorHex, Colors.Black);
+        var foreground = UseCustomTextColor
+            ? ColorUtility.ResolveForeground(color, TextColorHex)
+            : ColorUtility.ForegroundFor(color);
         PreviewBrush = new SolidColorBrush(color);
-        PreviewForegroundBrush = new SolidColorBrush(ColorUtility.ForegroundFor(color));
+        PreviewForegroundBrush = new SolidColorBrush(foreground);
         PreviewMutedBrush = new SolidColorBrush(ColorUtility.MutedFor(color));
+    }
+
+    private void SyncBackgroundFromHex()
+    {
+        if (_syncingColor || !ColorUtility.TryNormalizeHex(BackgroundColorHex, out var hex))
+        {
+            return;
+        }
+
+        _syncingColor = true;
+        _backgroundColor = ColorUtility.Parse(hex, _backgroundColor);
+        OnPropertyChanged(nameof(BackgroundHsv));
+        _syncingColor = false;
+    }
+
+    private void SyncTextFromHex()
+    {
+        if (_syncingColor || !ColorUtility.TryNormalizeHex(TextColorHex, out var hex))
+        {
+            return;
+        }
+
+        _syncingColor = true;
+        _textColor = ColorUtility.Parse(hex, _textColor);
+        OnPropertyChanged(nameof(TextHsv));
+        _syncingColor = false;
+    }
+
+    private void ApplyPickedColor(HsvColor hsv, bool isText)
+    {
+        var rgb = hsv.ToRgb();
+        var color = Color.FromRgb(rgb.R, rgb.G, rgb.B);
+        if (_syncingColor)
+        {
+            return;
+        }
+
+        if (isText)
+        {
+            if (color == _textColor)
+            {
+                return;
+            }
+
+            _syncingColor = true;
+            _textColor = color;
+            TextColorHex = ColorUtility.ToHex(color);
+            _syncingColor = false;
+            return;
+        }
+
+        if (color == _backgroundColor)
+        {
+            return;
+        }
+
+        _syncingColor = true;
+        _backgroundColor = color;
+        BackgroundColorHex = ColorUtility.ToHex(color);
+        _syncingColor = false;
+    }
+
+    private void SelectTheme(bool selected, string theme)
+    {
+        if (!selected || !_ready || _applyingTheme || _theme == theme)
+        {
+            return;
+        }
+
+        var previous = _theme;
+        _theme = theme;
+        _applyingTheme = true;
+        OnPropertyChanged(nameof(IsSystemTheme));
+        OnPropertyChanged(nameof(IsDarkTheme));
+        OnPropertyChanged(nameof(IsLightTheme));
+        OnPropertyChanged(nameof(FeedbackBrush));
+        _applyingTheme = false;
+
+        var error = _controller.SetTheme(theme);
+        if (error is null)
+        {
+            ShowSuccess(theme switch
+            {
+                AppSettings.ThemeDark => "Saved. Dark mode is on.",
+                AppSettings.ThemeLight => "Saved. Light mode is on.",
+                _ => "Saved. Appearance follows the system."
+            });
+            return;
+        }
+
+        ShowError(error);
+        _theme = previous;
+        _applyingTheme = true;
+        OnPropertyChanged(nameof(IsSystemTheme));
+        OnPropertyChanged(nameof(IsDarkTheme));
+        OnPropertyChanged(nameof(IsLightTheme));
+        _applyingTheme = false;
     }
 
     private static string BuildCountdownPreview(decimal seconds)
@@ -367,5 +682,29 @@ public sealed class SettingsViewModel : ObservableObject, IDisposable
         _feedbackTimer.Stop();
         _controller.Timer.StateChanged -= OnTimerStateChanged;
         _controller.Timer.Tick -= OnTimerTick;
+    }
+}
+
+public sealed class ColorChoice : ObservableObject
+{
+    private bool _isSelected;
+
+    public ColorChoice(string hex, string name)
+    {
+        Hex = hex;
+        Name = name;
+        Brush = new SolidColorBrush(Color.Parse(hex));
+    }
+
+    public string Hex { get; }
+
+    public string Name { get; }
+
+    public IBrush Brush { get; }
+
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set => SetProperty(ref _isSelected, value);
     }
 }
