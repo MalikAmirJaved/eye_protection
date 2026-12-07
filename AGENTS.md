@@ -1,0 +1,65 @@
+# Agent context
+
+Read this before changing Eye Protection. Prefer editing a single source of truth over copying values.
+
+## Authority order
+
+1. **`shared/product.json`** — display name, package/executable ids, install paths, icon name, GNOME extension UUID, AppIndicator UUID, break color presets, theme ids/labels, IPC command names.
+2. **`Directory.Build.props`** — `<Version>` only (assembly + package version).
+3. **`PRODUCT.md`** — product purpose, users, constraints, principles.
+4. **`DESIGN.md`** — settings/break visual system (tokens mirror `App.axaml`).
+5. **`README.md`** — human install/build/usage docs.
+
+If a value exists in `shared/product.json`, do not hardcode it again in C#, the GNOME extension, `build`, `build.ps1`, or `installer/linux/install.sh`.
+
+## How product.json reaches the rest of the tree
+
+| Consumer | Path |
+| --- | --- |
+| App runtime | Embedded as `EyeProtection.product.json` → `ProductCatalog` |
+| GNOME extension | `scripts/render_product.py` + `extension.js.template` / `metadata.json.template` |
+| Linux `.deb` | `scripts/package-linux.sh` (called by `./build linux` and `build.ps1`) |
+| Install helper | `installer/linux/install.sh` reads keys via `render_product.py` |
+
+After changing `shared/product.json`, rebuild (`./build linux` or `dotnet build`) so embedded resources and generated extension files refresh.
+
+## Version
+
+Bump only `<Version>` in `Directory.Build.props`. Packaging and UI version labels follow that. Do not sprinkle `1.x.y` literals in code or README artifact names.
+
+## IPC / single instance
+
+Second process sends a line over a named pipe. CLI shape:
+
+```bash
+eye_protection --command=show
+eye_protection --command=toggle-pause
+eye_protection --command=lock-now
+eye_protection --command=quit
+eye_protection --command=set-theme:dark
+eye_protection --command=set-background:#211609
+eye_protection --command=set-startup:1
+```
+
+Command strings come from `shared/product.json` → `ProductCatalog` / `InstanceCommand`.
+
+## Linux / GNOME notes
+
+- Tray needs a StatusNotifier host (Ubuntu AppIndicators). The app tries to enable it.
+- Panel menu UUID is `extensionUuid` in product.json.
+- Wayland: overlay works; global input grab does not. Keep the Settings warning.
+- Deb upgrade must replace the same package name and stop running `eye_protection` first (`preinst` / `prerm` in `package-linux.sh`).
+
+## UI rules (short)
+
+- Operate mode: clear settings, not marketing chrome.
+- Sentence-case section titles; no emoji icons; no all-caps eyebrows.
+- Settings theme ≠ break-screen colors.
+- Follow `DESIGN.md` / `App.axaml` brushes for new settings chrome.
+
+## Do not
+
+- Commit unless the user asks.
+- Leave probe screenshots under `docs/` except the intentional product screenshots.
+- Duplicate break color lists, UUIDs, or command verbs outside `shared/product.json`.
+- Claim full Wayland input lock.

@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
 using EyeProtection.Services;
 using EyeProtection.ViewModels;
 using EyeProtection.Views;
@@ -52,6 +53,12 @@ public partial class App : Application
                 window.Show();
             }
 
+            if (Program.PendingStartupCommand is { } pending)
+            {
+                Program.ClearPendingStartupCommand();
+                Dispatcher.UIThread.Post(() => HandleCommand(pending));
+            }
+
             desktop.Exit += (_, _) => Controller?.Dispose();
         }
 
@@ -61,5 +68,10 @@ public partial class App : Application
     public static void ShowSettings()
     {
         Controller?.ShowSettings();
+    }
+
+    public static void HandleCommand(string command)
+    {
+        Controller?.HandleCommand(command);
     }
 }

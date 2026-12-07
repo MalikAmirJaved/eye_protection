@@ -5,6 +5,9 @@ artifacts/
 *.user
 *.suo
 
+# Generated from shared/product.json
+installer/linux/gnome-shell-extension/*@*/
+
 # IDE
 .vs/
 .idea/

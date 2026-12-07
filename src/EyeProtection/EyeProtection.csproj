@@ -24,6 +24,7 @@
 
   <ItemGroup>
     <AvaloniaResource Include="Assets/**" />
+    <EmbeddedResource Include="..\..\shared\product.json" LogicalName="EyeProtection.product.json" />
   </ItemGroup>
 
 </Project>

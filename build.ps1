@@ -160,138 +160,19 @@ function Build-Windows {
 
 function Build-Linux {
     $publishDirectory = Join-Path $artifacts '.publish\linux-x64'
-    $debRoot = Join-Path $artifacts '.deb-root'
-    $linuxDirectory = Join-Path $artifacts 'linux'
-
     Publish-App -Runtime 'linux-x64' -OutputDirectory $publishDirectory
 
-    if (Test-Path $debRoot) {
-        Remove-Item -Recurse -Force $debRoot
+    $bash = Get-Command bash -ErrorAction SilentlyContinue
+    if (-not $bash) {
+        throw 'bash is required to package the Linux .deb (scripts/package-linux.sh).'
     }
 
-    $appDirectory = Join-Path $debRoot 'usr\lib\eye-protection'
-    $binDirectory = Join-Path $debRoot 'usr\bin'
-    $applicationsDirectory = Join-Path $debRoot 'usr\share\applications'
-    $scalableIconDirectory = Join-Path $debRoot 'usr\share\icons\hicolor\scalable\apps'
-    $pngIconDirectory = Join-Path $debRoot 'usr\share\icons\hicolor\256x256\apps'
-    $docDirectory = Join-Path $debRoot 'usr\share\doc\eye-protection'
-    $controlDirectory = Join-Path $debRoot 'DEBIAN'
-
-    foreach ($directory in @(
-            $appDirectory, $binDirectory, $applicationsDirectory,
-            $scalableIconDirectory, $pngIconDirectory, $docDirectory, $controlDirectory)) {
-        New-Item -ItemType Directory -Force -Path $directory | Out-Null
-    }
-
-    Copy-Item (Join-Path $publishDirectory '*') $appDirectory -Recurse -Force
-
-    if (-not (Test-Path (Join-Path $appDirectory 'eye_protection'))) {
-        throw 'Expected Linux executable was not produced.'
-    }
-
-    $launcher = @'
-#!/bin/sh
-exec /usr/lib/eye-protection/eye_protection "$@"
-'@
-    Write-UnixText (Join-Path $binDirectory 'eye_protection') $launcher
-
-    $desktopEntry = @'
-[Desktop Entry]
-Type=Application
-Name=Eye Protection
-Comment=Scheduled focus breaks with a locked screen
-Exec=/usr/lib/eye-protection/eye_protection
-Icon=eye-protection
-Terminal=false
-Categories=Utility;
-Keywords=focus;break;eyes;screen;lock;
-StartupNotify=false
-'@
-    Write-UnixText (Join-Path $applicationsDirectory 'eye-protection.desktop') $desktopEntry
-
-    Copy-Item (Join-Path $root 'src\EyeProtection\Assets\eye_protection.svg') (Join-Path $scalableIconDirectory 'eye-protection.svg') -Force
-    Copy-Item (Join-Path $root 'src\EyeProtection\Assets\icon.png') (Join-Path $pngIconDirectory 'eye-protection.png') -Force
-    Copy-Item (Join-Path $root 'README.md') (Join-Path $docDirectory 'README.md') -Force
-    Copy-Item (Join-Path $root 'LICENSE') (Join-Path $docDirectory 'copyright') -Force
-
-    $installedKb = [Math]::Ceiling(
-        ((Get-ChildItem $debRoot -Recurse -File | Measure-Object -Property Length -Sum).Sum) / 1024
-    )
-
-    $control = @"
-Package: eye-protection
-Version: $version
-Section: utils
-Priority: optional
-Architecture: amd64
-Maintainer: Eye Protection <maintainer@eye-protection.local>
-Installed-Size: $installedKb
-Depends: libc6 (>= 2.31), libstdc++6, libx11-6, libxrandr2, libxi6, libxcursor1, libxext6, libfontconfig1, libfreetype6, libice6, libsm6, libgl1, libegl1, libdbus-1-3, zlib1g
-Description: Scheduled focus breaks with a locked screen
- Eye Protection shows a full-screen break at a configurable interval.
- During the break it blocks keyboard and mouse input on Windows and X11
- while leaving all running applications untouched.
-"@
-    Write-UnixText (Join-Path $controlDirectory 'control') $control
-
-    $postinst = @'
-#!/bin/sh
-set -e
-
-if command -v update-desktop-database >/dev/null 2>&1; then
-    update-desktop-database -q /usr/share/applications || true
-fi
-
-if command -v gtk-update-icon-cache >/dev/null 2>&1; then
-    gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor || true
-fi
-
-exit 0
-'@
-
-    $postrm = @'
-#!/bin/sh
-set -e
-
-if [ "$1" = "purge" ]; then
-    for dir in /root/.config/autostart /home/*/.config/autostart; do
-        if [ -d "$dir" ]; then
-            rm -f "$dir/eye-protection.desktop"
-        fi
-    done
-fi
-
-if command -v update-desktop-database >/dev/null 2>&1; then
-    update-desktop-database -q /usr/share/applications || true
-fi
-
-if command -v gtk-update-icon-cache >/dev/null 2>&1; then
-    gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor || true
-fi
-
-exit 0
-'@
-
-    Write-UnixText (Join-Path $controlDirectory 'postinst') $postinst
-    Write-UnixText (Join-Path $controlDirectory 'postrm') $postrm
-
-    $debPackerProject = Join-Path $root 'tools\DebPacker\DebPacker.csproj'
-    Invoke-DotNet @('build', $debPackerProject, '-c', 'Release', '-v', 'quiet')
-
-    $debPackerDll = Join-Path $root 'tools\DebPacker\bin\Release\net10.0\debpacker.dll'
-    if (-not (Test-Path $debPackerDll)) {
-        throw "DebPacker was not built: $debPackerDll"
-    }
-
-    New-Item -ItemType Directory -Force -Path $linuxDirectory | Out-Null
-    $debPath = Join-Path $linuxDirectory "eye-protection_${version}_amd64.deb"
-
-    & dotnet $debPackerDll $debRoot $debPath $version
+    $env:ARTIFACTS = $artifacts
+    $env:VERSION = $version
+    & bash (Join-Path $root 'scripts/package-linux.sh')
     if ($LASTEXITCODE -ne 0) {
-        throw "DebPacker failed with exit code $LASTEXITCODE."
+        throw "package-linux.sh failed with exit code $LASTEXITCODE."
     }
-
-    Write-Host "Linux package: $debPath" -ForegroundColor Green
 }
 
 Write-Host "Eye Protection $version" -ForegroundColor White
