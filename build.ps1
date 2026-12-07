@@ -5,11 +5,12 @@ Usage:
   .\build win      Build the portable Windows .exe and Setup.exe (if Inno Setup is installed)
   .\build linux    Build the Linux .deb package
   .\build all      Build both
+  .\build release  Build both and publish a GitHub Release
 #>
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('win', 'linux', 'all')]
+    [ValidateSet('win', 'linux', 'all', 'release')]
     [string]$Target = 'all'
 )
 
@@ -20,10 +21,16 @@ Set-Location $root
 $project = Join-Path $root 'src\EyeProtection\EyeProtection.csproj'
 $artifacts = Join-Path $root 'artifacts'
 
-[xml]$buildProps = Get-Content -Raw (Join-Path $root 'Directory.Build.props')
-$version = [string]$buildProps.Project.PropertyGroup.Version
+$versionFile = Join-Path $root 'VERSION'
+if (-not (Test-Path $versionFile)) {
+    throw 'Missing VERSION file at repo root.'
+}
+$version = (Get-Content -Raw $versionFile).Trim()
 if ([string]::IsNullOrWhiteSpace($version)) {
-    throw 'Could not read <Version> from Directory.Build.props.'
+    throw 'VERSION file is empty.'
+}
+if ($version -notmatch '^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$') {
+    throw "VERSION must look like X.Y.Z (got: $version)."
 }
 
 if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
@@ -175,6 +182,101 @@ function Build-Linux {
     }
 }
 
+function Get-ReleaseAssets {
+    $assets = @()
+    $deb = Join-Path $artifacts "linux\eye-protection_${version}_amd64.deb"
+    $portable = Join-Path $artifacts 'windows\eye_protection.exe'
+    $setup = Join-Path $artifacts "windows\EyeProtection-$version-setup.exe"
+
+    if (-not (Test-Path $deb)) {
+        throw "Missing Linux package: $deb"
+    }
+    $assets += $deb
+
+    if (-not (Test-Path $portable)) {
+        throw "Missing Windows portable exe: $portable"
+    }
+    $assets += $portable
+
+    if (Test-Path $setup) {
+        $assets += $setup
+    }
+    else {
+        Write-Host 'Windows Setup.exe not present (Inno Setup unavailable); releasing portable exe only.' -ForegroundColor Yellow
+    }
+
+    return $assets
+}
+
+function Publish-GitHubRelease {
+    if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
+        throw 'GitHub CLI (gh) is required for .\build release. Install from https://cli.github.com/ then run: gh auth login'
+    }
+
+    & gh auth status 2>$null
+    if ($LASTEXITCODE -ne 0) {
+        throw "GitHub CLI is not authenticated. Run: gh auth login -h github.com`nArtifacts are ready under $artifacts\; release was not published."
+    }
+
+    $tag = "v$version"
+    $assets = @(Get-ReleaseAssets)
+    $hasSetup = Test-Path (Join-Path $artifacts "windows\EyeProtection-$version-setup.exe")
+    $setupNote = if ($hasSetup) {
+        "- Windows installer: EyeProtection-$version-setup.exe"
+    } else {
+        '- Windows installer: not built (Inno Setup not available on this host)'
+    }
+    $notes = @"
+Eye Protection $version
+
+Artifacts:
+- Linux: eye-protection_${version}_amd64.deb
+- Windows portable: eye_protection.exe
+$setupNote
+"@
+
+    $repo = $null
+    $remote = (& git remote get-url origin 2>$null)
+    if ($remote -match 'github\.com[:/]([^/]+)/([^/.]+)') {
+        $repo = "$($Matches[1])/$($Matches[2])"
+    }
+
+    Write-Host "Publishing GitHub Release $tag$(if ($repo) { " to $repo" })..." -ForegroundColor Cyan
+
+    $exists = $false
+    if ($repo) {
+        & gh release view $tag --repo $repo 2>$null | Out-Null
+        $exists = ($LASTEXITCODE -eq 0)
+    }
+    else {
+        & gh release view $tag 2>$null | Out-Null
+        $exists = ($LASTEXITCODE -eq 0)
+    }
+
+    if ($exists) {
+        Write-Host "Release $tag already exists; uploading/replacing assets..." -ForegroundColor Yellow
+        $uploadArgs = @('release', 'upload', $tag, '--clobber') + $assets
+        if ($repo) { $uploadArgs += @('--repo', $repo) }
+        & gh @uploadArgs
+        if ($LASTEXITCODE -ne 0) { throw "gh release upload failed with exit code $LASTEXITCODE." }
+
+        $editArgs = @('release', 'edit', $tag, '--title', "Eye Protection $version", '--notes', $notes, '--latest')
+        if ($repo) { $editArgs += @('--repo', $repo) }
+        & gh @editArgs
+        if ($LASTEXITCODE -ne 0) { throw "gh release edit failed with exit code $LASTEXITCODE." }
+    }
+    else {
+        $createArgs = @('release', 'create', $tag, '--title', "Eye Protection $version", '--notes', $notes, '--latest') + $assets
+        if ($repo) { $createArgs += @('--repo', $repo) }
+        & gh @createArgs
+        if ($LASTEXITCODE -ne 0) { throw "gh release create failed with exit code $LASTEXITCODE." }
+    }
+
+    if ($repo) {
+        Write-Host "Release URL: https://github.com/$repo/releases/tag/$tag" -ForegroundColor Green
+    }
+}
+
 Write-Host "Eye Protection $version" -ForegroundColor White
 
 switch ($Target) {
@@ -183,6 +285,11 @@ switch ($Target) {
     'all' {
         Build-Windows
         Build-Linux
+    }
+    'release' {
+        Build-Windows
+        Build-Linux
+        Publish-GitHubRelease
     }
 }
 

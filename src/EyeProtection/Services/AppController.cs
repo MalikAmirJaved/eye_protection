@@ -406,7 +406,10 @@ public sealed class AppController : IDisposable
         }
 
         StopTrayRetry();
-        DestroyTrayIcon();
+        // Hide the tray but do not Dispose it during quit. On Linux, Avalonia's
+        // StatusNotifier/Tmds.DBus path tries to marshal onto a dispatcher that
+        // is already shutting down and throws an unhandled TaskCanceledException.
+        DestroyTrayIcon(dispose: false);
 
         if (_window is not null)
         {
@@ -418,6 +421,11 @@ public sealed class AppController : IDisposable
         {
             desktop.Shutdown();
         }
+
+        // Avalonia's Linux tray (Tmds.DBus) can throw TaskCanceledException while the
+        // dispatcher is already stopping. Exit the process once cleanup is done so
+        // that teardown race cannot surface as an unhandled exception.
+        Environment.Exit(0);
     }
 
     private Screens? GetScreens() => _window?.Screens;
@@ -755,7 +763,7 @@ public sealed class AppController : IDisposable
             : $"{value.Minutes:00}:{value.Seconds:00}";
     }
 
-    private void DestroyTrayIcon()
+    private void DestroyTrayIcon(bool dispose = true)
     {
         if (_trayIcon is null)
         {
@@ -765,7 +773,10 @@ public sealed class AppController : IDisposable
         try
         {
             _trayIcon.IsVisible = false;
-            _trayIcon.Dispose();
+            if (dispose)
+            {
+                _trayIcon.Dispose();
+            }
         }
         catch (Exception ex)
         {
