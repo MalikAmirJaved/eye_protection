@@ -26,16 +26,18 @@ and a Debian/Ubuntu `.deb`.
 
 ## Features
 
-- **Scheduled breaks** — every *X* minutes for *Y* seconds.
+- **Scheduled eye breaks** — every *X* minutes for *Y* seconds.
+- **Scheduled body breaks** — a longer walk break every *Y* hours for *X* minutes.
+- **No overlapping breaks** — if an eye break and a body break are due together, one waits for the other to finish.
 - **Full-screen lock** — slogan, countdown, progress bar; one window per monitor.
-- **Editable break** — message, background (swatches, color picker, hex), optional custom text color.
+- **Editable break screens** — separate message, background (swatches, color picker, hex), and optional text color for eye and body breaks.
 - **Appearance** — System / Dark / Light for the settings window (does not recolor the break).
 - **Input lock** — Windows hooks; X11 grabs. Wayland gets the overlay + a clear warning.
-- **Tray / top bar** — pause, test break, theme, colors, settings, quit. GNOME panel menu on Ubuntu.
+- **Tray / top bar** — pause, test eye break, test body break, theme, colors, settings, quit. GNOME panel menu on Ubuntu.
 - **Start at sign-in** — Windows Run key, Linux XDG + systemd user unit, macOS LaunchAgent.
 - **Single instance** — a second launch (or `--command=…`) talks to the running app.
 - **Sleep-aware** — a break missed while asleep is skipped, not fired on wake.
-- **Safe defaults** — 20 minutes work, 20 seconds rest.
+- **Safe defaults** — 20 minutes work / 20 seconds rest for eyes; 2 hours work / 2 minutes walking for the body.
 
 ---
 
@@ -118,19 +120,23 @@ rm -rf ~/.config/eye_protection
 
 | Control | Behavior |
 | --- | --- |
-| Work / rest | Minutes between breaks; seconds locked |
-| Message | Centered lock-screen text |
-| Background | Swatch, picker, or `#RRGGBB` |
-| Choose message color | Optional; otherwise automatic contrast |
+| Eye health: work / rest | Minutes between eye breaks; seconds locked |
+| Eye break message | Centered text during an eye break |
+| Break background / message color | Eye break swatches, picker, or `#RRGGBB`; optional text color |
+| Body health: work / rest | Hours between body breaks; minutes locked |
+| Body break message | Centered text during a body break |
+| Body background / message color | Separate body break swatches, picker, or `#RRGGBB` |
+| Body health toggle | Turns the body schedule on or off |
+| Test body break | Starts a body break immediately |
 | Appearance | System / Dark / Light (settings only; saved immediately) |
 | Start when you sign in | Saved immediately |
-| Pause / Lock now / Save / Quit | Schedule control and persistence |
+| Pause / Eye break now / Save / Quit | Schedule control and persistence |
 
 Closing settings hides to the tray / top bar; it does not quit.
 
 ### Tray and GNOME top bar
 
-- Open settings, Pause/Resume, Test break now
+- Open settings, Pause/Resume, Test eye break now, Test body break now
 - Appearance submenu, Break color submenu
 - Start at sign-in on/off, Quit
 
@@ -141,6 +147,7 @@ eye_protection --minimized
 eye_protection --command=show
 eye_protection --command=toggle-pause
 eye_protection --command=lock-now
+eye_protection --command=body-break-now
 eye_protection --command=quit
 eye_protection --command=set-theme:dark
 eye_protection --command=set-background:#211609
@@ -153,14 +160,20 @@ Exact command verbs are defined in `shared/product.json`.
 
 ```json
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "slogan": "You are focusing too much",
   "intervalMinutes": 20,
   "lockDurationSeconds": 20,
   "backgroundColor": "#000000",
   "foregroundColor": "",
   "theme": "system",
-  "startWithSystem": false
+  "startWithSystem": false,
+  "bodyBreakEnabled": true,
+  "bodyIntervalHours": 2,
+  "bodyDurationMinutes": 2,
+  "bodySlogan": "For body health, you should probably take a short walk of 2 minutes.",
+  "bodyBackgroundColor": "#0C1B14",
+  "bodyForegroundColor": ""
 }
 ```
 
@@ -168,11 +181,14 @@ Exact command verbs are defined in `shared/product.json`.
 - Linux / macOS: `~/.config/eye_protection/settings.json`
 - Log: `eye_protection.log` beside settings
 
-Invalid values are clamped. A corrupt file is backed up and replaced with defaults. Empty `foregroundColor` means automatic contrast.
+Invalid values are clamped. A corrupt file is backed up and replaced with defaults. Empty `foregroundColor` / `bodyForegroundColor` means automatic contrast.
 
 ---
 
 ## How the lock works
+
+Eye breaks and body breaks share one full-screen lock. If both are due at the
+same time, the second waits until the first break ends; they never stack.
 
 ### Windows
 
@@ -212,6 +228,7 @@ installer/linux/
 installer/windows/               Inno Setup
 scripts/package-linux.sh         .deb packaging
 scripts/render_product.py        extension render from product.json
+tests/EyeProtection.Tests/       scheduler, settings, and break-context tests
 tools/DebPacker/                 ar/.deb writer (no dpkg-deb required)
 build, build.sh, build.ps1
 docs/                            screenshots
@@ -223,6 +240,7 @@ docs/                            screenshots
 
 ```bash
 dotnet build EyeProtection.sln -c Debug
+dotnet test EyeProtection.sln -c Debug
 dotnet run --project src/EyeProtection/EyeProtection.csproj
 dotnet run --project src/EyeProtection/EyeProtection.csproj -- --minimized
 ```

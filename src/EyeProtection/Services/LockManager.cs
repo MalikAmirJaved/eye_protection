@@ -22,6 +22,7 @@ public sealed class LockManager : IDisposable
     private readonly List<DispatcherTimer> _refitTimers = new();
 
     private AppSettings _settings;
+    private BreakKind _currentKind = BreakKind.Eye;
     private TimeSpan _currentDuration;
     private bool _active;
     private bool _disposed;
@@ -35,7 +36,9 @@ public sealed class LockManager : IDisposable
 
     public bool IsActive => _active;
 
-    public void Start(TimeSpan duration, Action? onWindowsShown = null)
+    public BreakKind CurrentKind => _currentKind;
+
+    public void Start(TimeSpan duration, BreakKind kind, Action? onWindowsShown = null)
     {
         if (_active || _disposed)
         {
@@ -43,6 +46,7 @@ public sealed class LockManager : IDisposable
         }
 
         _currentDuration = duration;
+        _currentKind = kind;
 
         var created = new List<LockWindow>();
         try
@@ -122,7 +126,7 @@ public sealed class LockManager : IDisposable
         {
             if (window.DataContext is LockScreenViewModel viewModel)
             {
-                viewModel.ApplySettings(settings);
+                viewModel.ApplySettings(settings, _currentKind);
             }
         }
     }
@@ -185,7 +189,7 @@ public sealed class LockManager : IDisposable
     private LockWindow CreateWindow()
     {
         var viewModel = new LockScreenViewModel();
-        viewModel.ApplySettings(_settings);
+        viewModel.ApplySettings(_settings, _currentKind);
 
         var window = new LockWindow
         {

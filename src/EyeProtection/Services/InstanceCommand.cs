@@ -11,6 +11,7 @@ public static class InstanceCommand
     public static string Show => ProductCatalog.CommandShow;
     public static string TogglePause => ProductCatalog.CommandTogglePause;
     public static string LockNow => ProductCatalog.CommandLockNow;
+    public static string BodyBreakNow => ProductCatalog.CommandBodyBreakNow;
     public static string Quit => ProductCatalog.CommandQuit;
     public static string SetThemePrefix => ProductCatalog.SetThemePrefix;
     public static string SetBackgroundPrefix => ProductCatalog.SetBackgroundPrefix;
