@@ -106,7 +106,7 @@ components:
 
 ## Overview
 
-Operate-mode desktop settings UI: quiet charcoal/teal in dark mode, clean gray/teal in light mode. The break screen is a separate visual surface — full-bleed background from the user’s chosen break color, large centered slogan, tabular countdown, thin accent rule, bottom progress bar. Settings theme never recolors the break screen.
+Operate-mode desktop settings UI: quiet charcoal/teal in dark mode, clean gray/teal in light mode. The break screen is a separate visual surface — full-bleed background from the user’s chosen break color, large centered slogan, tabular countdown, thin accent rule, bottom progress bar. Eye and body breaks share the lock mechanics but keep independent messages and colors. Settings theme never recolors the break screen.
 
 Source tokens live in `src/EyeProtection/App.axaml` (`DynamicResource` theme dictionaries). Break color presets live in `shared/product.json`.
 
@@ -114,20 +114,21 @@ Source tokens live in `src/EyeProtection/App.axaml` (`DynamicResource` theme dic
 
 - **Settings chrome** uses theme dictionaries (`Dark` / `Light`) keyed as `AppBackgroundBrush`, `SurfaceBrush`, `AccentBrush`, warning/error brushes.
 - **Accent** is teal: brighter on dark (`#4FD1C5` / `#2BB3A3`), deeper on light (`#0F766E`).
-- **Break presets** (Black, Midnight, Forest, Plum, Amber, Light) are product data, not settings-theme tokens. Edit them only in `shared/product.json`.
+- **Break presets** (Black, Midnight, Forest, Plum, Amber, Light) are product data, not settings-theme tokens. Edit them only in `shared/product.json`. Eye and body breaks can pick different presets.
 - Message text on the break screen defaults to automatic contrast against the background unless the user sets a custom foreground.
 
 ## Typography
 
 - UI font stack: Inter → Segoe UI → Noto Sans.
-- Sentence-case headings (`Schedule`, `Break screen`, `Appearance`) — no all-caps section eyebrows, no emoji icons.
+- Sentence-case headings (`Appearance`, `Eye health`, `Break screen`, `Body health`, `Body break screen`) — no all-caps section eyebrows, no emoji icons.
 - Lock screen: large slogan (~42) and countdown (~84) with tabular numbers where available.
 
 ## Layout
 
 - Settings window ~980×800 (min ~900×700), header / scrollable body / footer.
 - First content row: Appearance | Start when you sign in.
-- Second row: Schedule | Break screen (message, swatches, color picker, optional text color, live preview).
+- Second row: Eye health | Break screen (message, swatches, color picker, optional text color, live preview).
+- Third row: full-width Body health card with its own work/rest schedule, on/off toggle, and body break-screen editing.
 - Cards are interactive grouping surfaces with soft radius; avoid nested card clutter in new screens.
 - Lock window is edge-to-edge per monitor; content centered; progress bar full width at the bottom.
 
@@ -148,20 +149,22 @@ Source tokens live in `src/EyeProtection/App.axaml` (`DynamicResource` theme dic
 
 - **Primary button** (`Save`): accent fill, high-contrast label.
 - **Secondary / ghost**: surface or transparent with hover border/fill.
-- **ToggleSwitch**: sign-in autostart; saves immediately.
+- **ToggleSwitch**: sign-in autostart; saves immediately. Body health toggle; saved with the schedule.
 - **Radio group**: System / Dark / Light appearance; saves immediately.
-- **ColorPicker + hex field + swatches**: one bound background value.
+- **ColorPicker + hex field + swatches**: one bound background value per break context.
 - **Warning banner**: Wayland / platform limits; amber tint, readable text.
-- **Tray / GNOME menu**: same actions as the footer where practical (settings, pause, test break, theme, colors, quit).
+- **Tray / GNOME menu**: same actions as the footer where practical (settings, pause, test eye break, test body break, theme, colors, quit).
 
 ## Do's and Don'ts
 
 **Do**
 
 - Keep settings theme and break colors independent.
+- Keep eye and body break-screen messages and colors independent.
 - Prefer `DynamicResource` brushes from `App.axaml` for new settings UI.
 - Reuse presets and command names from `shared/product.json`.
 - Use calm, short UX copy.
+- Let one break finish before the other starts; never stack locks.
 
 **Don't**
 
@@ -169,3 +172,4 @@ Source tokens live in `src/EyeProtection/App.axaml` (`DynamicResource` theme dic
 - Don’t put stats strips, emoji, or all-caps eyebrows in settings.
 - Don’t make the break screen follow the settings light/dark theme automatically.
 - Don’t duplicate hex lists in C#, JS, or shell scripts — change `shared/product.json`.
+- Don’t let eye and body breaks overlap or share one message/color setting.

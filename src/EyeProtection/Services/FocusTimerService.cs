@@ -1,5 +1,6 @@
 using System;
 using Avalonia.Threading;
+using EyeProtection.Models;
 
 namespace EyeProtection.Services;
 
@@ -33,16 +34,25 @@ public sealed class FocusTickEventArgs : EventArgs
 public sealed class FocusTimerService : IDisposable
 {
     private static readonly TimeSpan MissedBreakGrace = TimeSpan.FromMinutes(2);
+    private static readonly TimeSpan SuppressedBreakGrace = TimeSpan.FromMinutes(10);
 
-    private readonly DispatcherTimer _timer;
+    private readonly DispatcherTimer? _timer;
+    private readonly Func<DateTimeOffset> _clock;
     private DateTimeOffset? _nextBreakAt;
     private DateTimeOffset? _lockEndsAt;
     private TimeSpan _currentLockDuration;
     private bool _started;
     private bool _disposed;
 
-    public FocusTimerService()
+    public FocusTimerService(Func<DateTimeOffset>? clock = null, bool useDispatcherTimer = true)
     {
+        _clock = clock ?? (() => DateTimeOffset.UtcNow);
+
+        if (!useDispatcherTimer)
+        {
+            return;
+        }
+
         _timer = new DispatcherTimer
         {
             Interval = TimeSpan.FromMilliseconds(250)
@@ -50,10 +60,19 @@ public sealed class FocusTimerService : IDisposable
         _timer.Tick += OnTimerTick;
     }
 
+    public BreakKind Kind { get; init; } = BreakKind.Eye;
+
     public TimeSpan Interval { get; set; } = TimeSpan.FromMinutes(20);
     public TimeSpan LockDuration { get; set; } = TimeSpan.FromSeconds(20);
 
     public bool IsPaused { get; private set; }
+
+    /// <summary>
+    /// True while another break owns the shared lock. The schedule keeps its
+    /// due time so it can start immediately after the other break ends.
+    /// </summary>
+    public bool IsSuppressed { get; private set; }
+
     public bool IsLocked => _lockEndsAt is not null;
     public bool IsStarted => _started;
 
@@ -61,12 +80,12 @@ public sealed class FocusTimerService : IDisposable
     {
         get
         {
-            if (IsPaused || IsLocked || _nextBreakAt is null)
+            if (IsPaused || IsLocked || IsSuppressed || _nextBreakAt is null)
             {
                 return null;
             }
 
-            var remaining = _nextBreakAt.Value - DateTimeOffset.UtcNow;
+            var remaining = _nextBreakAt.Value - _clock();
             return remaining < TimeSpan.Zero ? TimeSpan.Zero : remaining;
         }
     }
@@ -80,7 +99,7 @@ public sealed class FocusTimerService : IDisposable
                 return null;
             }
 
-            var remaining = _lockEndsAt.Value - DateTimeOffset.UtcNow;
+            var remaining = _lockEndsAt.Value - _clock();
             return remaining < TimeSpan.Zero ? TimeSpan.Zero : remaining;
         }
     }
@@ -98,19 +117,20 @@ public sealed class FocusTimerService : IDisposable
         }
 
         _started = true;
-        if (!IsPaused && !IsLocked)
+        if (!IsPaused && !IsLocked && !IsSuppressed)
         {
             ScheduleNextBreak();
         }
 
-        _timer.Start();
+        _timer?.Start();
         RaiseStateChanged();
     }
 
     public void Stop()
     {
-        _timer.Stop();
+        _timer?.Stop();
         _started = false;
+        IsSuppressed = false;
         _nextBreakAt = null;
         _lockEndsAt = null;
         RaiseStateChanged();
@@ -136,7 +156,7 @@ public sealed class FocusTimerService : IDisposable
         }
 
         IsPaused = false;
-        if (!IsLocked)
+        if (!IsLocked && !IsSuppressed)
         {
             ScheduleNextBreak();
         }
@@ -157,6 +177,64 @@ public sealed class FocusTimerService : IDisposable
     }
 
     /// <summary>
+    /// Prevents this schedule from taking the shared lock while another break
+    /// is active. The due time is kept so the break can start right after.
+    /// </summary>
+    public void Suppress()
+    {
+        if (IsSuppressed)
+        {
+            return;
+        }
+
+        IsSuppressed = true;
+        RaiseStateChanged();
+    }
+
+    /// <summary>
+    /// Releases a suppressed schedule. If a break became due while the other
+    /// break was running, it starts now unless the machine was asleep long
+    /// enough that firing would be hostile.
+    /// </summary>
+    public void ReleaseSuppression()
+    {
+        if (!IsSuppressed)
+        {
+            return;
+        }
+
+        IsSuppressed = false;
+
+        if (!_started || IsPaused || IsLocked)
+        {
+            RaiseStateChanged();
+            return;
+        }
+
+        var now = _clock();
+        if (_nextBreakAt is { } due && now >= due)
+        {
+            if (now - due > SuppressedBreakGrace)
+            {
+                Log.Info($"Skipped a missed {Kind.ToString().ToLowerInvariant()} break ({now - due} overdue).");
+                ScheduleNextBreak();
+                RaiseStateChanged();
+                return;
+            }
+
+            BeginLock();
+            return;
+        }
+
+        if (_nextBreakAt is null)
+        {
+            ScheduleNextBreak();
+        }
+
+        RaiseStateChanged();
+    }
+
+    /// <summary>
     /// Restarts the countdown using the current interval.
     /// A break that is already in progress is not cut short.
     /// </summary>
@@ -167,7 +245,7 @@ public sealed class FocusTimerService : IDisposable
             return;
         }
 
-        if (IsPaused)
+        if (IsPaused || IsSuppressed)
         {
             _nextBreakAt = null;
         }
@@ -181,13 +259,19 @@ public sealed class FocusTimerService : IDisposable
 
     public void LockNow()
     {
-        if (IsLocked || _disposed)
+        if (IsLocked || IsSuppressed || !_started || _disposed)
         {
             return;
         }
 
         BeginLock();
     }
+
+    /// <summary>
+    /// Runs one scheduling tick without the platform timer. Used by tests to
+    /// exercise due, suppressed, and missed-break behavior deterministically.
+    /// </summary>
+    internal void TickOnce() => OnTimerTick(this, EventArgs.Empty);
 
     private void OnTimerTick(object? sender, EventArgs e)
     {
@@ -196,7 +280,7 @@ public sealed class FocusTimerService : IDisposable
             return;
         }
 
-        var now = DateTimeOffset.UtcNow;
+        var now = _clock();
 
         if (IsLocked)
         {
@@ -211,13 +295,19 @@ public sealed class FocusTimerService : IDisposable
             return;
         }
 
+        if (IsSuppressed)
+        {
+            Tick?.Invoke(this, new FocusTickEventArgs(null, LockDuration, null));
+            return;
+        }
+
         if (!IsPaused && _nextBreakAt is { } nextBreak && now >= nextBreak)
         {
             var overdue = now - nextBreak;
             if (overdue > MissedBreakGrace)
             {
                 // Most likely the machine was asleep. Locking immediately on wake is hostile.
-                Log.Info($"Skipped a missed break ({overdue.TotalMinutes:0.#} minutes overdue).");
+                Log.Info($"Skipped a missed {Kind.ToString().ToLowerInvariant()} break ({overdue.TotalMinutes:0.#} minutes overdue).");
                 ScheduleNextBreak();
                 RaiseStateChanged();
             }
@@ -233,7 +323,7 @@ public sealed class FocusTimerService : IDisposable
     private void BeginLock()
     {
         _currentLockDuration = LockDuration;
-        _lockEndsAt = DateTimeOffset.UtcNow + _currentLockDuration;
+        _lockEndsAt = _clock() + _currentLockDuration;
         _nextBreakAt = null;
 
         RaiseStateChanged();
@@ -276,7 +366,7 @@ public sealed class FocusTimerService : IDisposable
             interval = TimeSpan.FromMinutes(1);
         }
 
-        _nextBreakAt = DateTimeOffset.UtcNow + interval;
+        _nextBreakAt = _clock() + interval;
     }
 
     private void RaiseStateChanged()
@@ -299,7 +389,10 @@ public sealed class FocusTimerService : IDisposable
         }
 
         _disposed = true;
-        _timer.Stop();
-        _timer.Tick -= OnTimerTick;
+        _timer?.Stop();
+        if (_timer is not null)
+        {
+            _timer.Tick -= OnTimerTick;
+        }
     }
 }

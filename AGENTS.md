@@ -27,6 +27,18 @@ After changing `shared/product.json`, rebuild (`./build linux` or `dotnet build`
 
 Bump only `<Version>` in `Directory.Build.props`. Packaging and UI version labels follow that. Do not sprinkle `1.x.y` literals in code or README artifact names.
 
+## Body break defaults
+
+Body schedule defaults and safe ranges live in `src/EyeProtection/Models/AppSettings.cs`. Body break colors still use the `breakColors` presets in `shared/product.json`.
+
+## Tests
+
+```bash
+dotnet test EyeProtection.sln -c Debug
+```
+
+Covers scheduler suppression (no overlapping locks), settings normalization, and eye/body break context selection.
+
 ## IPC / single instance
 
 Second process sends a line over a named pipe. CLI shape:
@@ -35,6 +47,7 @@ Second process sends a line over a named pipe. CLI shape:
 eye_protection --command=show
 eye_protection --command=toggle-pause
 eye_protection --command=lock-now
+eye_protection --command=body-break-now
 eye_protection --command=quit
 eye_protection --command=set-theme:dark
 eye_protection --command=set-background:#211609
@@ -55,6 +68,7 @@ Command strings come from `shared/product.json` → `ProductCatalog` / `Instance
 - Operate mode: clear settings, not marketing chrome.
 - Sentence-case section titles; no emoji icons; no all-caps eyebrows.
 - Settings theme ≠ break-screen colors.
+- Eye health and body health cards stay separate; the shared lock must never run both breaks at once.
 - Follow `DESIGN.md` / `App.axaml` brushes for new settings chrome.
 
 ## Do not
@@ -62,4 +76,5 @@ Command strings come from `shared/product.json` → `ProductCatalog` / `Instance
 - Commit unless the user asks.
 - Leave probe screenshots under `docs/` except the intentional product screenshots.
 - Duplicate break color lists, UUIDs, or command verbs outside `shared/product.json`.
+- Let eye and body breaks run at the same time.
 - Claim full Wayland input lock.

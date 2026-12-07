@@ -60,6 +60,7 @@ const PRODUCT = {
     "show": "show",
     "togglePause": "toggle-pause",
     "lockNow": "lock-now",
+    "bodyBreakNow": "body-break-now",
     "quit": "quit",
     "setThemePrefix": "set-theme:",
     "setBackgroundPrefix": "set-background:",
@@ -102,7 +103,8 @@ class EyeProtectionIndicator extends PanelMenu.Button {
 
         this.menu.addAction('Open settings', () => runCommand(commands.show));
         this.menu.addAction('Pause / Resume', () => runCommand(commands.togglePause));
-        this.menu.addAction('Test break now', () => runCommand(commands.lockNow));
+        this.menu.addAction('Test eye break now', () => runCommand(commands.lockNow));
+        this.menu.addAction('Test body break now', () => runCommand(commands.bodyBreakNow));
         this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
 
         const themeMenu = new PopupMenu.PopupSubMenuMenuItem('Appearance');

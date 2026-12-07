@@ -9,6 +9,7 @@ namespace EyeProtection.ViewModels;
 public sealed class LockScreenViewModel : ObservableObject
 {
     private string _slogan = AppSettings.DefaultSlogan;
+    private BreakKind _kind = BreakKind.Eye;
     private IBrush _backgroundBrush = Brushes.Black;
     private IBrush _foregroundBrush = Brushes.White;
     private IBrush _mutedBrush = new SolidColorBrush(Color.FromRgb(0xA7, 0xB3, 0xC0));
@@ -19,8 +20,14 @@ public sealed class LockScreenViewModel : ObservableObject
 
     public LockScreenViewModel()
     {
-        ApplySettings(new AppSettings());
+        ApplySettings(new AppSettings(), BreakKind.Eye);
         Update(TimeSpan.FromSeconds(AppSettings.DefaultLockDurationSeconds), TimeSpan.FromSeconds(AppSettings.DefaultLockDurationSeconds));
+    }
+
+    public BreakKind Kind
+    {
+        get => _kind;
+        private set => SetProperty(ref _kind, value);
     }
 
     public string Slogan
@@ -71,14 +78,16 @@ public sealed class LockScreenViewModel : ObservableObject
         private set => SetProperty(ref _remainingPercent, value);
     }
 
-    public void ApplySettings(AppSettings settings)
+    public void ApplySettings(AppSettings settings, BreakKind kind)
     {
-        var background = ColorUtility.Parse(settings.BackgroundColor, Colors.Black);
-        var foreground = ColorUtility.ResolveForeground(background, settings.ForegroundColor);
+        var appearance = BreakAppearance.For(settings, kind);
+        var background = ColorUtility.Parse(appearance.BackgroundColor, Colors.Black);
+        var foreground = ColorUtility.ResolveForeground(background, appearance.ForegroundColor);
         var muted = ColorUtility.MutedFor(background);
         var accent = ColorUtility.AccentFor(background);
 
-        Slogan = settings.Slogan;
+        Kind = kind;
+        Slogan = appearance.Slogan;
         BackgroundBrush = new SolidColorBrush(background);
         ForegroundBrush = new SolidColorBrush(foreground);
         MutedBrush = new SolidColorBrush(muted);

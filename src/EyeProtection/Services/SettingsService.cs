@@ -95,6 +95,29 @@ public sealed class SettingsService
             foregroundColor = normalizedForeground;
         }
 
+        var bodySlogan = settings.BodySlogan?.Trim();
+        if (string.IsNullOrWhiteSpace(bodySlogan))
+        {
+            bodySlogan = AppSettings.DefaultBodySlogan;
+        }
+
+        if (bodySlogan.Length > 160)
+        {
+            bodySlogan = bodySlogan[..160];
+        }
+
+        var bodyBackgroundColor = settings.BodyBackgroundColor;
+        if (!ColorUtility.TryNormalizeHex(bodyBackgroundColor, out var normalizedBodyBackground))
+        {
+            normalizedBodyBackground = AppSettings.DefaultBodyBackgroundColor;
+        }
+
+        var bodyForegroundColor = string.Empty;
+        if (ColorUtility.TryNormalizeHex(settings.BodyForegroundColor, out var normalizedBodyForeground))
+        {
+            bodyForegroundColor = normalizedBodyForeground;
+        }
+
         return new AppSettings
         {
             SchemaVersion = AppSettings.CurrentSchemaVersion,
@@ -110,7 +133,19 @@ public sealed class SettingsService
             BackgroundColor = normalizedColor,
             ForegroundColor = foregroundColor,
             Theme = ThemeService.Normalize(settings.Theme),
-            StartWithSystem = settings.StartWithSystem
+            StartWithSystem = settings.StartWithSystem,
+            BodyBreakEnabled = settings.BodyBreakEnabled,
+            BodyIntervalHours = Math.Clamp(
+                settings.BodyIntervalHours,
+                AppSettings.MinBodyIntervalHours,
+                AppSettings.MaxBodyIntervalHours),
+            BodyDurationMinutes = Math.Clamp(
+                settings.BodyDurationMinutes,
+                AppSettings.MinBodyDurationMinutes,
+                AppSettings.MaxBodyDurationMinutes),
+            BodySlogan = bodySlogan,
+            BodyBackgroundColor = normalizedBodyBackground,
+            BodyForegroundColor = bodyForegroundColor
         };
     }
 

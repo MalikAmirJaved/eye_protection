@@ -32,6 +32,7 @@ public static class ProductCatalog
     public static string CommandShow => Document.Value.Commands.Show;
     public static string CommandTogglePause => Document.Value.Commands.TogglePause;
     public static string CommandLockNow => Document.Value.Commands.LockNow;
+    public static string CommandBodyBreakNow => Document.Value.Commands.BodyBreakNow;
     public static string CommandQuit => Document.Value.Commands.Quit;
     public static string SetThemePrefix => Document.Value.Commands.SetThemePrefix;
     public static string SetBackgroundPrefix => Document.Value.Commands.SetBackgroundPrefix;
@@ -104,6 +105,7 @@ public static class ProductCatalog
         public string Show { get; set; } = "show";
         public string TogglePause { get; set; } = "toggle-pause";
         public string LockNow { get; set; } = "lock-now";
+        public string BodyBreakNow { get; set; } = "body-break-now";
         public string Quit { get; set; } = "quit";
         public string SetThemePrefix { get; set; } = "set-theme:";
         public string SetBackgroundPrefix { get; set; } = "set-background:";
