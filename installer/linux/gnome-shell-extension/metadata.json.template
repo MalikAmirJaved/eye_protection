@@ -1,0 +1,8 @@
+{
+  "uuid": "__EXTENSION_UUID__",
+  "name": "__DISPLAY_NAME__",
+  "description": "Control Eye Protection from the top bar: open settings, pause, test a break, change theme and break colors.",
+  "shell-version": ["45", "46", "47", "48", "49", "50"],
+  "url": "",
+  "version": 2
+}

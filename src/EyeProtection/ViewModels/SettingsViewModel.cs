@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Linq;
 using System.Windows.Input;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -56,15 +57,9 @@ public sealed class SettingsViewModel : ObservableObject, IDisposable
             }
         });
 
-        ColorChoices = new[]
-        {
-            new ColorChoice("#000000", "Black"),
-            new ColorChoice("#0B1220", "Midnight"),
-            new ColorChoice("#0C1B14", "Forest"),
-            new ColorChoice("#1B1026", "Plum"),
-            new ColorChoice("#211609", "Amber"),
-            new ColorChoice("#F2F4F7", "Light")
-        };
+        ColorChoices = ProductCatalog.BreakColors
+            .Select(color => new ColorChoice(color.Hex, color.Name))
+            .ToArray();
 
         _feedbackTimer = new DispatcherTimer
         {
@@ -368,6 +363,43 @@ public sealed class SettingsViewModel : ObservableObject, IDisposable
         BackgroundColorHex = hex;
     }
 
+    public string AppVersion => ProductCatalog.VersionLabel;
+
+    /// <summary>
+    /// Reloads the form from the controller after an external tray/panel command.
+    /// </summary>
+    public void RefreshFromController()
+    {
+        _applyingTheme = true;
+        _applyingStartup = true;
+        try
+        {
+            LoadFromSettings(_controller.Settings);
+            OnPropertyChanged(nameof(Slogan));
+            OnPropertyChanged(nameof(IntervalMinutes));
+            OnPropertyChanged(nameof(LockDurationSeconds));
+            OnPropertyChanged(nameof(BackgroundColorHex));
+            OnPropertyChanged(nameof(BackgroundHsv));
+            OnPropertyChanged(nameof(TextColorHex));
+            OnPropertyChanged(nameof(TextHsv));
+            OnPropertyChanged(nameof(UseCustomTextColor));
+            OnPropertyChanged(nameof(IsSystemTheme));
+            OnPropertyChanged(nameof(IsDarkTheme));
+            OnPropertyChanged(nameof(IsLightTheme));
+            OnPropertyChanged(nameof(StartWithSystem));
+            OnPropertyChanged(nameof(PreviewCountdownText));
+            UpdatePreviewBrush();
+            UpdateSwatchSelection();
+            RefreshStatus();
+            NotifyDirty();
+        }
+        finally
+        {
+            _applyingTheme = false;
+            _applyingStartup = false;
+        }
+    }
+
     private void LoadFromSettings(AppSettings settings)
     {
         _slogan = settings.Slogan;
@@ -582,12 +614,19 @@ public sealed class SettingsViewModel : ObservableObject, IDisposable
         var error = _controller.SetTheme(theme);
         if (error is null)
         {
-            ShowSuccess(theme switch
+            if (theme == AppSettings.ThemeDark)
             {
-                AppSettings.ThemeDark => "Saved. Dark mode is on.",
-                AppSettings.ThemeLight => "Saved. Light mode is on.",
-                _ => "Saved. Appearance follows the system."
-            });
+                ShowSuccess("Saved. Dark mode is on.");
+            }
+            else if (theme == AppSettings.ThemeLight)
+            {
+                ShowSuccess("Saved. Light mode is on.");
+            }
+            else
+            {
+                ShowSuccess("Saved. Appearance follows the system.");
+            }
+
             return;
         }
 

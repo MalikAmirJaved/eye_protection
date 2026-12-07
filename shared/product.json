@@ -1,0 +1,31 @@
+{
+  "displayName": "Eye Protection",
+  "packageName": "eye-protection",
+  "executableName": "eye_protection",
+  "installLibDir": "/usr/lib/eye-protection",
+  "iconName": "eye-protection",
+  "extensionUuid": "eye-protection@eye-protection.local",
+  "appIndicatorUuid": "ubuntu-appindicators@ubuntu.com",
+  "breakColors": [
+    { "name": "Black", "hex": "#000000" },
+    { "name": "Midnight", "hex": "#0B1220" },
+    { "name": "Forest", "hex": "#0C1B14" },
+    { "name": "Plum", "hex": "#1B1026" },
+    { "name": "Amber", "hex": "#211609" },
+    { "name": "Light", "hex": "#F2F4F7" }
+  ],
+  "themes": [
+    { "id": "system", "label": "System" },
+    { "id": "dark", "label": "Dark" },
+    { "id": "light", "label": "Light" }
+  ],
+  "commands": {
+    "show": "show",
+    "togglePause": "toggle-pause",
+    "lockNow": "lock-now",
+    "quit": "quit",
+    "setThemePrefix": "set-theme:",
+    "setBackgroundPrefix": "set-background:",
+    "setStartupPrefix": "set-startup:"
+  }
+}

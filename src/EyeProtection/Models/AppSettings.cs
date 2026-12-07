@@ -6,14 +6,15 @@ public sealed class AppSettings
     public const string DefaultSlogan = "You are focusing too much";
     public const int DefaultIntervalMinutes = 20;
     public const int DefaultLockDurationSeconds = 20;
-    public const string DefaultBackgroundColor = "#000000";
-    public const string ThemeSystem = "system";
-    public const string ThemeDark = "dark";
-    public const string ThemeLight = "light";
     public const int MinIntervalMinutes = 1;
     public const int MaxIntervalMinutes = 480;
     public const int MinLockDurationSeconds = 3;
     public const int MaxLockDurationSeconds = 600;
+
+    public static string DefaultBackgroundColor => ProductCatalog.BreakColors[0].Hex;
+    public static string ThemeSystem => ProductCatalog.ThemeSystem;
+    public static string ThemeDark => ProductCatalog.ThemeDark;
+    public static string ThemeLight => ProductCatalog.ThemeLight;
 
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
     public string Slogan { get; set; } = DefaultSlogan;

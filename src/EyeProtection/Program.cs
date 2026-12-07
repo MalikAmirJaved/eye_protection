@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.IO;
 using System.IO.Pipes;
 using System.Linq;
 using System.Security.Cryptography;
@@ -7,13 +8,14 @@ using System.Text;
 using System.Threading;
 using Avalonia;
 using Avalonia.Threading;
+using EyeProtection.Services;
 
 namespace EyeProtection;
 
 internal static class Program
 {
     private const string MutexName = "EyeProtection.SingleInstance.8E1C0B6A";
-    private const string PipeNamePrefix = "EyeProtection.ShowSettings.v1.";
+    private const string PipeNamePrefix = "EyeProtection.Control.v2.";
 
     private static Mutex? _singleInstanceMutex;
 
@@ -28,6 +30,10 @@ internal static class Program
             string.Equals(a, "--minimized", StringComparison.OrdinalIgnoreCase) ||
             string.Equals(a, "-m", StringComparison.OrdinalIgnoreCase));
 
+        var command = args
+            .Select(a => InstanceCommand.TryParseArgument(a, out var parsed) ? parsed : null)
+            .FirstOrDefault(c => c is not null) ?? InstanceCommand.Show;
+
         var isFirstInstance = true;
         try
         {
@@ -41,16 +47,22 @@ internal static class Program
 
         if (!isFirstInstance)
         {
-            SignalExistingInstance();
+            SignalExistingInstance(command);
             return;
         }
+
+        // A cold start with an explicit control command still launches the app,
+        // then applies the command once the UI is ready.
+        PendingStartupCommand = string.Equals(command, InstanceCommand.Show, StringComparison.Ordinal)
+            ? null
+            : command;
 
         AppDomain.CurrentDomain.ProcessExit += (_, _) => App.Controller?.InputBlocker.Deactivate();
         AppDomain.CurrentDomain.UnhandledException += (_, _) => App.Controller?.InputBlocker.Deactivate();
 
         try
         {
-            StartShowSettingsListener();
+            StartCommandListener();
             BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
         }
         finally
@@ -68,19 +80,24 @@ internal static class Program
         }
     }
 
+    public static string? PendingStartupCommand { get; private set; }
+
+    public static void ClearPendingStartupCommand() => PendingStartupCommand = null;
+
     public static AppBuilder BuildAvaloniaApp() =>
         AppBuilder.Configure<App>()
             .UsePlatformDetect()
             .WithInterFont()
             .LogToTrace();
 
-    private static void SignalExistingInstance()
+    private static void SignalExistingInstance(string command)
     {
         try
         {
             using var client = new NamedPipeClientStream(".", PipeName, PipeDirection.Out, PipeOptions.None);
-            client.Connect(750);
-            client.WriteByte(1);
+            client.Connect(1000);
+            var payload = Encoding.UTF8.GetBytes(command + "\n");
+            client.Write(payload, 0, payload.Length);
             client.Flush();
         }
         catch
@@ -89,7 +106,7 @@ internal static class Program
         }
     }
 
-    private static void StartShowSettingsListener()
+    private static void StartCommandListener()
     {
         var thread = new Thread(() =>
         {
@@ -105,8 +122,16 @@ internal static class Program
                         PipeOptions.None);
 
                     server.WaitForConnection();
-                    _ = server.ReadByte();
-                    Dispatcher.UIThread.Post(App.ShowSettings);
+                    using var reader = new StreamReader(server, Encoding.UTF8, detectEncodingFromByteOrderMarks: false, leaveOpen: true);
+                    var line = reader.ReadLine();
+                    if (string.IsNullOrWhiteSpace(line))
+                    {
+                        // Backward compatible with the old single-byte wake-up.
+                        line = InstanceCommand.Show;
+                    }
+
+                    var command = line.Trim();
+                    Dispatcher.UIThread.Post(() => App.HandleCommand(command));
                 }
                 catch
                 {

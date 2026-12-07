@@ -23,7 +23,13 @@
       <Grid ColumnDefinitions="Auto,*,Auto">
         <Image Source="/Assets/icon.png" Width="48" Height="48" VerticalAlignment="Center" />
         <StackPanel Grid.Column="1" Margin="14,0,16,0" VerticalAlignment="Center" Spacing="2">
-          <TextBlock Text="Eye Protection" FontSize="22" FontWeight="SemiBold" />
+          <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+            <TextBlock Text="Eye Protection" FontSize="22" FontWeight="SemiBold" />
+            <TextBlock Text="{Binding AppVersion}"
+                       Classes="hint"
+                       VerticalAlignment="Center"
+                       Margin="0,4,0,0" />
+          </StackPanel>
           <TextBlock Text="A short break, on a schedule, so your eyes can rest."
                      Classes="hint" />
         </StackPanel>

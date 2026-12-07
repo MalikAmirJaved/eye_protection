@@ -22,7 +22,9 @@ Debian/Ubuntu `.deb`.
 - **Editable everything** — slogan, interval, break length, and background color.
 - **Input lock** — keyboard, mouse, and Windows taskbar are blocked during the break.
 - **Nothing is killed** — builds, downloads, music, and other processes keep running.
-- **System tray** — close the settings window and the app keeps working in the tray.
+- **System tray / top bar** — close the settings window and the app keeps working
+  in the tray. On Ubuntu GNOME (including Wayland) a top-bar menu can open
+  settings, pause, test a break, change theme, and pick break colors.
 - **Start with the system** — optional per-user login entry.
 - **Single instance** — launching the app again reopens the settings window.
 - **Multi-monitor** — one lock window per screen (best effort on mixed-DPI setups).
@@ -75,9 +77,9 @@ chmod +x build build.sh
 artifacts/
   windows/
     eye_protection.exe                  portable single-file app
-    EyeProtection-1.0.0-setup.exe       installer (if Inno Setup 6 is available)
+    EyeProtection-<version>-setup.exe  installer (if Inno Setup 6 is available)
   linux/
-    eye-protection_1.0.0_amd64.deb      Debian package
+    eye-protection_<version>_amd64.deb Debian package
 ```
 
 The Windows installer is built automatically when `ISCC.exe` is found on `PATH`
@@ -97,7 +99,7 @@ Portable:
 
 Installer:
 
-1. Run `artifacts/windows/EyeProtection-1.0.0-setup.exe`.
+1. Run the Setup.exe under `artifacts/windows/`.
 2. It installs per user and adds Start Menu/desktop shortcuts.
 3. Uninstall through **Settings → Apps → Eye Protection**, or the Start Menu
    uninstall shortcut.
@@ -107,13 +109,15 @@ The uninstaller removes the application. Personal settings and logs are left in
 
 ### Debian / Ubuntu
 
-Double-click `eye-protection_1.0.0_amd64.deb` in the file manager. Ubuntu opens
-the **App Center** with an **Install** button; other desktops use their normal
-package installer. The terminal equivalent is:
+Double-click the `.deb` under `artifacts/linux/` in the file manager, or:
 
 ```bash
-sudo apt install ./eye-protection_1.0.0_amd64.deb
+./installer/linux/install.sh
+# or: sudo apt install ./artifacts/linux/eye-protection_*_amd64.deb
 ```
+
+A newer `.deb` replaces the older package in place. Colors, themes, package
+ids, and panel commands are defined once in `shared/product.json`.
 
 Launch **Eye Protection** from the application menu, or run:
 
@@ -246,6 +250,9 @@ src/EyeProtection/
   ViewModels/                settings and lock-screen view models
   Views/                     Avalonia windows
 tools/DebPacker/             cross-platform .deb writer (no dpkg-deb needed)
+shared/product.json          single source for colors, themes, ids, commands
+scripts/package-linux.sh     Linux .deb packaging (used by ./build and build.ps1)
+scripts/render_product.py    renders the GNOME extension from product.json
 installer/windows/           Inno Setup script
 build, build.sh, build.ps1   build wrappers
 ```

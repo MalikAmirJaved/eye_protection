@@ -1,4 +1,5 @@
 using Avalonia.Styling;
+using EyeProtection.Models;
 
 namespace EyeProtection.Services;
 
@@ -6,12 +7,16 @@ public static class ThemeService
 {
     public static string Normalize(string? theme)
     {
-        return theme?.Trim().ToLowerInvariant() switch
+        var value = theme?.Trim().ToLowerInvariant();
+        foreach (var item in ProductCatalog.Themes)
         {
-            "dark" => "dark",
-            "light" => "light",
-            _ => "system"
-        };
+            if (string.Equals(value, item.Id, System.StringComparison.Ordinal))
+            {
+                return item.Id;
+            }
+        }
+
+        return ProductCatalog.ThemeSystem;
     }
 
     public static void Apply(string? theme)
@@ -21,11 +26,10 @@ public static class ThemeService
             return;
         }
 
-        app.RequestedThemeVariant = Normalize(theme) switch
-        {
-            "dark" => ThemeVariant.Dark,
-            "light" => ThemeVariant.Light,
-            _ => ThemeVariant.Default
-        };
+        var normalized = Normalize(theme);
+        app.RequestedThemeVariant =
+            normalized == ProductCatalog.ThemeDark ? ThemeVariant.Dark :
+            normalized == ProductCatalog.ThemeLight ? ThemeVariant.Light :
+            ThemeVariant.Default;
     }
 }
