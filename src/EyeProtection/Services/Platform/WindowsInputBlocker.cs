@@ -73,8 +73,10 @@ public sealed class WindowsInputBlocker : IInputBlocker
     public bool IsActive => _active;
     public string? Warning => null;
 
-    public void Activate()
+    public void Activate(IntPtr grabWindow)
     {
+        _ = grabWindow;
+
         if (!IsSupported || _active)
         {
             return;

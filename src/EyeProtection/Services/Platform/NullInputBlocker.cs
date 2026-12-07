@@ -12,7 +12,7 @@ public sealed class NullInputBlocker : IInputBlocker
             ? "Input locking is not implemented on macOS. The break overlay is still shown."
             : "Input locking is not supported on this platform. The break overlay is still shown.";
 
-    public void Activate()
+    public void Activate(IntPtr grabWindow)
     {
     }
 

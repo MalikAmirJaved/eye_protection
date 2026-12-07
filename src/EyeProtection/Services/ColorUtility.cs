@@ -48,6 +48,18 @@ public static class ColorUtility
         return fallback;
     }
 
+    public static string ToHex(Color color) => $"#{color.R:X2}{color.G:X2}{color.B:X2}";
+
+    public static Color ResolveForeground(Color background, string? customHex)
+    {
+        if (TryNormalizeHex(customHex, out _))
+        {
+            return Parse(customHex, ForegroundFor(background));
+        }
+
+        return ForegroundFor(background);
+    }
+
     public static double RelativeLuminance(Color color)
     {
         static double Channel(byte value)

@@ -14,6 +14,7 @@ public sealed class LockScreenViewModel : ObservableObject
     private IBrush _mutedBrush = new SolidColorBrush(Color.FromRgb(0xA7, 0xB3, 0xC0));
     private IBrush _accentBrush = new SolidColorBrush(Color.FromRgb(0x4F, 0xD1, 0xC5));
     private string _countdownText = string.Empty;
+    private string _countdownClock = "20";
     private double _remainingPercent = 100;
 
     public LockScreenViewModel()
@@ -58,6 +59,12 @@ public sealed class LockScreenViewModel : ObservableObject
         private set => SetProperty(ref _countdownText, value);
     }
 
+    public string CountdownClock
+    {
+        get => _countdownClock;
+        private set => SetProperty(ref _countdownClock, value);
+    }
+
     public double RemainingPercent
     {
         get => _remainingPercent;
@@ -67,7 +74,7 @@ public sealed class LockScreenViewModel : ObservableObject
     public void ApplySettings(AppSettings settings)
     {
         var background = ColorUtility.Parse(settings.BackgroundColor, Colors.Black);
-        var foreground = ColorUtility.ForegroundFor(background);
+        var foreground = ColorUtility.ResolveForeground(background, settings.ForegroundColor);
         var muted = ColorUtility.MutedFor(background);
         var accent = ColorUtility.AccentFor(background);
 
@@ -81,9 +88,12 @@ public sealed class LockScreenViewModel : ObservableObject
     public void Update(TimeSpan remaining, TimeSpan total)
     {
         var seconds = Math.Max(0, (int)Math.Ceiling(remaining.TotalSeconds));
+        CountdownClock = seconds >= 60
+            ? $"{seconds / 60}:{seconds % 60:00}"
+            : seconds.ToString();
         CountdownText = seconds == 1
-            ? "1 second of desktop back"
-            : $"{seconds} seconds of desktop back";
+            ? "1 second until the desktop returns"
+            : $"{seconds} seconds until the desktop returns";
 
         RemainingPercent = total.TotalSeconds <= 0
             ? 0
