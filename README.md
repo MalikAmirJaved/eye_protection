@@ -1,57 +1,64 @@
 # Eye Protection
 
-A small, classic desktop app that shows a full-screen focus break on a schedule.
-While a break is active, the keyboard and mouse are blocked, the taskbar is
-covered/hidden, and every other process keeps running untouched.
+A small desktop app that shows a full-screen focus break on a schedule.
+While a break is active, the keyboard and mouse are blocked where the OS
+allows, the desktop is covered, and every other process keeps running.
 
-Built with **.NET 10 + Avalonia 11**, packaged as a single Windows `.exe` and a
-Debian/Ubuntu `.deb`.
+Built with **.NET 10 + Avalonia 11**. Ships as a Windows `.exe` / Setup installer
+and a Debian/Ubuntu `.deb`.
 
 ![Eye Protection settings](docs/screenshot-settings.png)
 
 ![Eye Protection lock screen](docs/screenshot-lock.png)
 
-> The screenshots are captured from the running application.
+> Screenshots are from the running application.
+
+**Context for humans and agents**
+
+| Doc | Purpose |
+| --- | --- |
+| [PRODUCT.md](PRODUCT.md) | Who it is for, what it does, constraints |
+| [DESIGN.md](DESIGN.md) | Visual system (settings + break screen) |
+| [AGENTS.md](AGENTS.md) | Source-of-truth map for contributors / AI |
+| [shared/product.json](shared/product.json) | Colors, themes, package ids, IPC commands |
 
 ---
 
 ## Features
 
-- **Scheduled breaks** — lock the screen every *X* minutes for *Y* seconds.
-- **Full-screen lock** — centered slogan, countdown, and a subtle progress bar.
-- **Editable everything** — slogan, interval, break length, and background color.
-- **Input lock** — keyboard, mouse, and Windows taskbar are blocked during the break.
-- **Nothing is killed** — builds, downloads, music, and other processes keep running.
-- **System tray / top bar** — close the settings window and the app keeps working
-  in the tray. On Ubuntu GNOME (including Wayland) a top-bar menu can open
-  settings, pause, test a break, change theme, and pick break colors.
-- **Start with the system** — optional per-user login entry.
-- **Single instance** — launching the app again reopens the settings window.
-- **Multi-monitor** — one lock window per screen (best effort on mixed-DPI setups).
-- **Safe defaults** — 20 minutes of work, 20 seconds of rest.
-- **Sleep-aware** — a break missed because the machine was asleep is skipped, not
-  fired immediately on wake.
+- **Scheduled breaks** — every *X* minutes for *Y* seconds.
+- **Full-screen lock** — slogan, countdown, progress bar; one window per monitor.
+- **Editable break** — message, background (swatches, color picker, hex), optional custom text color.
+- **Appearance** — System / Dark / Light for the settings window (does not recolor the break).
+- **Input lock** — Windows hooks; X11 grabs. Wayland gets the overlay + a clear warning.
+- **Tray / top bar** — pause, test break, theme, colors, settings, quit. GNOME panel menu on Ubuntu.
+- **Start at sign-in** — Windows Run key, Linux XDG + systemd user unit, macOS LaunchAgent.
+- **Single instance** — a second launch (or `--command=…`) talks to the running app.
+- **Sleep-aware** — a break missed while asleep is skipped, not fired on wake.
+- **Safe defaults** — 20 minutes work, 20 seconds rest.
+
+---
 
 ## Requirements
 
 ### Windows
+
 - Windows 10 or 11, x64.
 - No administrator rights required.
-- The built `.exe` is self-contained; the .NET runtime does not need to be installed.
+- Self-contained build; .NET runtime not required on the target machine.
 
 ### Linux
+
 - Debian/Ubuntu, x64.
-- An **X11** desktop session for strict input locking.
-- Wayland is supported for the overlay only; compositors do not allow a normal
-  application to capture the keyboard and mouse globally. The app shows a warning
-  in Settings when it detects Wayland.
+- **X11** for strict input locking.
+- **Wayland** (e.g. Ubuntu GNOME): overlay and tray/top-bar controls work; global grabs do not.
+- Top-bar tray icons need AppIndicators (the package recommends / enables the Ubuntu extension when possible).
 
 ---
 
 ## Build
 
-The build scripts need the **.NET 10 SDK**. NuGet restore requires internet access
-on the first build.
+Needs the **.NET 10 SDK**. First NuGet restore needs network.
 
 | Shell | Command |
 | --- | --- |
@@ -59,32 +66,24 @@ on the first build.
 | Windows PowerShell | `.\build win`, `.\build linux`, `.\build all` |
 | Linux / macOS | `./build win`, `./build linux`, `./build all` |
 
-- `build win` → portable Windows `.exe` and, when Inno Setup 6 is installed, a
-  full Windows installer.
-- `build linux` → `.deb` package. Cross-building the `.deb` on Windows works.
-- `build all` → both.
-
-If you copy the sources to Linux without git, mark the shell scripts executable
-first:
+If scripts are not executable after a plain copy:
 
 ```bash
-chmod +x build build.sh
+chmod +x build build.sh scripts/*.sh scripts/*.py installer/linux/install.sh
 ```
+
+Version comes from `Directory.Build.props`. Shared names/colors/commands come from `shared/product.json`.
 
 ### Outputs
 
 ```text
 artifacts/
   windows/
-    eye_protection.exe                  portable single-file app
-    EyeProtection-<version>-setup.exe  installer (if Inno Setup 6 is available)
+    eye_protection.exe
+    EyeProtection-<version>-setup.exe   # when Inno Setup 6 is available
   linux/
-    eye-protection_<version>_amd64.deb Debian package
+    eye-protection_<version>_amd64.deb
 ```
-
-The Windows installer is built automatically when `ISCC.exe` is found on `PATH`
-or in the usual Inno Setup 6 install locations. The portable `.exe` always works
-without installing anything.
 
 ---
 
@@ -92,73 +91,65 @@ without installing anything.
 
 ### Windows
 
-Portable:
+**Portable:** run `artifacts/windows/eye_protection.exe`.  
+Settings: `%APPDATA%\eye_protection\settings.json`.
 
-1. Run `artifacts/windows/eye_protection.exe`.
-2. Settings are stored per user in `%APPDATA%\eye_protection\settings.json`.
-
-Installer:
-
-1. Run the Setup.exe under `artifacts/windows/`.
-2. It installs per user and adds Start Menu/desktop shortcuts.
-3. Uninstall through **Settings → Apps → Eye Protection**, or the Start Menu
-   uninstall shortcut.
-
-The uninstaller removes the application. Personal settings and logs are left in
-`%APPDATA%\eye_protection`; delete that folder to remove them too.
+**Installer:** run Setup under `artifacts/windows/`. Uninstall from Settings → Apps or the Start Menu shortcut. Personal settings/logs stay until you delete that AppData folder.
 
 ### Debian / Ubuntu
-
-Double-click the `.deb` under `artifacts/linux/` in the file manager, or:
 
 ```bash
 ./installer/linux/install.sh
 # or: sudo apt install ./artifacts/linux/eye-protection_*_amd64.deb
 ```
 
-A newer `.deb` replaces the older package in place. Colors, themes, package
-ids, and panel commands are defined once in `shared/product.json`.
-
-Launch **Eye Protection** from the application menu, or run:
+A newer `.deb` **replaces** the older package (same name). Maintainer scripts stop any running instance first so you do not keep two copies.
 
 ```bash
-eye_protection
-```
-
-Uninstall:
-
-```bash
-sudo apt remove eye-protection
-```
-
-Remove personal settings/logs as well:
-
-```bash
+eye_protection                 # launch
+sudo apt remove eye-protection # uninstall
+sudo apt purge eye-protection  # also drops autostart entries
 rm -rf ~/.config/eye_protection
 ```
-
-`apt purge` additionally removes per-user autostart entries created by the app.
-It does not delete personal settings files.
 
 ---
 
 ## Using the app
 
-- **Lock every** — minutes between breaks (`1`–`480`).
-- **Keep it locked for** — seconds per break (`3`–`600`).
-- **Message** — the large centered text on the lock screen.
-- **Background color** — swatches or a custom `#RRGGBB` value.
-- **Start with the system** — adds or removes the per-user login entry.
-- **Pause / Resume** — stops or restarts the schedule without quitting.
-- **Lock now** — starts a break immediately.
-- **Quit** — fully exits the app (also available from the tray menu).
+| Control | Behavior |
+| --- | --- |
+| Work / rest | Minutes between breaks; seconds locked |
+| Message | Centered lock-screen text |
+| Background | Swatch, picker, or `#RRGGBB` |
+| Choose message color | Optional; otherwise automatic contrast |
+| Appearance | System / Dark / Light (settings only; saved immediately) |
+| Start when you sign in | Saved immediately |
+| Pause / Lock now / Save / Quit | Schedule control and persistence |
 
-Closing the settings window hides it to the tray; it does not quit. Start the
-application again to bring the settings window back.
+Closing settings hides to the tray / top bar; it does not quit.
+
+### Tray and GNOME top bar
+
+- Open settings, Pause/Resume, Test break now
+- Appearance submenu, Break color submenu
+- Start at sign-in on/off, Quit
+
+### CLI / second-instance commands
+
+```bash
+eye_protection --minimized
+eye_protection --command=show
+eye_protection --command=toggle-pause
+eye_protection --command=lock-now
+eye_protection --command=quit
+eye_protection --command=set-theme:dark
+eye_protection --command=set-background:#211609
+eye_protection --command=set-startup:1
+```
+
+Exact command verbs are defined in `shared/product.json`.
 
 ### Configuration
-
-Settings are plain JSON, written atomically:
 
 ```json
 {
@@ -167,18 +158,17 @@ Settings are plain JSON, written atomically:
   "intervalMinutes": 20,
   "lockDurationSeconds": 20,
   "backgroundColor": "#000000",
+  "foregroundColor": "",
+  "theme": "system",
   "startWithSystem": false
 }
 ```
 
-Locations:
-
 - Windows: `%APPDATA%\eye_protection\settings.json`
-- Linux: `~/.config/eye_protection/settings.json`
-- Logs: `eye_protection.log` next to the settings file.
+- Linux / macOS: `~/.config/eye_protection/settings.json`
+- Log: `eye_protection.log` beside settings
 
-Invalid values are clamped to safe ranges. A corrupt file is backed up and
-replaced with defaults.
+Invalid values are clamped. A corrupt file is backed up and replaced with defaults. Empty `foregroundColor` means automatic contrast.
 
 ---
 
@@ -186,75 +176,45 @@ replaced with defaults.
 
 ### Windows
 
-- A borderless, topmost window per monitor displays the break.
-- Low-level `WH_KEYBOARD_LL` and `WH_MOUSE_LL` hooks swallow keyboard and mouse
-  events while the break is active.
-- `Shell_TrayWnd` / `Shell_SecondaryTrayWnd` are hidden during the break and
-  restored afterward.
-- Hooks are removed and the taskbar is restored when the countdown ends, when the
-  app quits, and through process-exit/unhandled-exception handlers.
+Borderless topmost window per monitor; low-level keyboard/mouse hooks; taskbar windows hidden for the break and restored after. Hooks are cleared on countdown end, quit, and process-exit handlers.
 
 ### Linux
 
-- The break window is fullscreen/topmost on every monitor.
-- On X11, `XGrabKeyboard` and `XGrabPointer` capture input for the break.
-- If the grabs fail, the overlay stays visible and the failure is logged and
-  surfaced as a warning.
-- Wayland compositors do not permit global grabs; only the overlay is shown.
+Fullscreen/topmost overlay per monitor. On X11, `XGrabKeyboard` / `XGrabPointer` (with size-fit workarounds for XWayland). Wayland: overlay only.
 
 ### What cannot be blocked
 
-These are operating-system boundaries, not app bugs:
-
-- **Windows `Ctrl+Alt+Del`** and the secure desktop / UAC prompt.
-- **Wayland compositor shortcuts** and global gestures.
-- Operating-system-level accessibility tools running with higher privileges.
-- Pulling the power cord, switching TTYs, or killing the process.
+OS boundaries, not app bugs: Windows `Ctrl+Alt+Del` / secure desktop; Wayland compositor shortcuts; higher-privilege accessibility tools; power / TTY / kill.
 
 Eye Protection is a focus tool, not a parental-control or security product.
 
 ### Emergency recovery
 
-- The break always ends after the configured number of seconds.
-- On Windows, `Ctrl+Alt+Del` opens the secure desktop, where you can sign out or
-  open Task Manager.
-- On Linux, switch to a TTY (`Ctrl+Alt+F2`) and kill the process if needed.
-- If the Windows taskbar does not return after an abnormal crash, restart
-  `explorer.exe` or sign out and back in.
-
----
-
-## Multi-monitor and DPI
-
-A lock window is created per screen. The primary screen uses Avalonia fullscreen;
-secondary screens use borderless, topmost windows positioned over each monitor.
-Mixed-DPI layouts are best effort because window positions are specified in
-physical pixels while sizes are in logical units.
+Breaks end when the timer ends. Windows: `Ctrl+Alt+Del`. Linux: TTY (`Ctrl+Alt+F2`) and stop the process. If the Windows taskbar sticks after a crash, restart `explorer.exe` or sign out.
 
 ---
 
 ## Project layout
 
 ```text
+PRODUCT.md / DESIGN.md / AGENTS.md
+shared/product.json              single source for colors, themes, ids, commands
+Directory.Build.props            version
 src/EyeProtection/
-  Program.cs                 entry point, single-instance IPC
-  App.axaml(.cs)             application theme and startup wiring
-  Models/                    settings model
-  Services/
-    AppController.cs         coordinates timer, tray, settings, lock
-    FocusTimerService.cs     schedule state machine and countdown ticks
-    LockManager.cs           multi-monitor lock window lifecycle
-    SettingsService.cs       atomic JSON persistence
-    StartupService.cs        Windows Run key / Linux XDG autostart
-    Platform/                Win32 hooks, X11 grabs, fallbacks
-  ViewModels/                settings and lock-screen view models
-  Views/                     Avalonia windows
-tools/DebPacker/             cross-platform .deb writer (no dpkg-deb needed)
-shared/product.json          single source for colors, themes, ids, commands
-scripts/package-linux.sh     Linux .deb packaging (used by ./build and build.ps1)
-scripts/render_product.py    renders the GNOME extension from product.json
-installer/windows/           Inno Setup script
-build, build.sh, build.ps1   build wrappers
+  Program.cs                     entry, single-instance IPC
+  App.axaml(.cs)                 theme dictionaries + startup
+  Models/                        AppSettings, ProductCatalog
+  Services/                      timer, lock, tray, settings, startup, Linux panel helpers
+  ViewModels/  Views/            settings + lock UI
+installer/linux/
+  install.sh
+  gnome-shell-extension/         templates → generated extension
+installer/windows/               Inno Setup
+scripts/package-linux.sh         .deb packaging
+scripts/render_product.py        extension render from product.json
+tools/DebPacker/                 ar/.deb writer (no dpkg-deb required)
+build, build.sh, build.ps1
+docs/                            screenshots
 ```
 
 ---
@@ -264,19 +224,10 @@ build, build.sh, build.ps1   build wrappers
 ```bash
 dotnet build EyeProtection.sln -c Debug
 dotnet run --project src/EyeProtection/EyeProtection.csproj
+dotnet run --project src/EyeProtection/EyeProtection.csproj -- --minimized
 ```
 
-Useful flags:
-
-- `--minimized` (`-m`) — start hidden in the tray (used by autostart).
-
-### Packaging notes
-
-- The Windows app is published self-contained, single-file, and not trimmed.
-- The Linux app is published self-contained for `linux-x64`.
-- `tools/DebPacker` writes a valid `ar` archive with `control.tar.gz` and
-  `data.tar.gz`, including `md5sums` and maintainer scripts, so `.deb` files can
-  be produced on Windows without WSL or `dpkg-deb`.
+Change presets or IPC names in `shared/product.json`, then rebuild. Do not duplicate those lists in C# or the GNOME extension by hand.
 
 ---
 
