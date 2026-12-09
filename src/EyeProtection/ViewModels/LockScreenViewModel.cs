@@ -20,7 +20,7 @@ public sealed class LockScreenViewModel : ObservableObject
 
     public LockScreenViewModel()
     {
-        ApplySettings(new AppSettings(), BreakKind.Eye);
+        ApplySettings(new AppSettings(), BreakKind.Eye, AppSettings.DefaultSlogan);
         Update(TimeSpan.FromSeconds(AppSettings.DefaultLockDurationSeconds), TimeSpan.FromSeconds(AppSettings.DefaultLockDurationSeconds));
     }
 
@@ -78,9 +78,9 @@ public sealed class LockScreenViewModel : ObservableObject
         private set => SetProperty(ref _remainingPercent, value);
     }
 
-    public void ApplySettings(AppSettings settings, BreakKind kind)
+    public void ApplySettings(AppSettings settings, BreakKind kind, string slogan)
     {
-        var appearance = BreakAppearance.For(settings, kind);
+        var appearance = BreakAppearance.For(settings, kind, slogan);
         var background = ColorUtility.Parse(appearance.BackgroundColor, Colors.Black);
         var foreground = ColorUtility.ResolveForeground(background, appearance.ForegroundColor);
         var muted = ColorUtility.MutedFor(background);

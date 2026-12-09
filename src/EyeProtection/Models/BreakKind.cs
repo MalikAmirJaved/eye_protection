@@ -6,5 +6,6 @@ namespace EyeProtection.Models;
 public enum BreakKind
 {
     Eye,
-    Body
+    Body,
+    Water
 }

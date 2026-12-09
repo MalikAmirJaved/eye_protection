@@ -7,11 +7,113 @@
         Title="Eye Protection"
         Icon="/Assets/eye_protection.ico"
         Width="980"
-        Height="800"
+        Height="820"
         MinWidth="900"
         MinHeight="700"
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource AppBackgroundBrush}">
+
+  <Window.DataTemplates>
+    <DataTemplate DataType="vm:BreakScreenEditor">
+      <StackPanel Spacing="12">
+        <TextBlock Text="Break screen" Classes="heading" />
+
+        <StackPanel Spacing="6">
+          <TextBlock Text="Messages" />
+          <TextBox Text="{Binding MessagesText, Mode=TwoWay}"
+                   AcceptsReturn="True"
+                   TextWrapping="Wrap"
+                   MinHeight="120"
+                   MaxLength="4000"
+                   Watermark="One message per line" />
+          <TextBlock Text="One message per line. Each lock picks a random unused line until every message has been shown."
+                     Classes="hint"
+                     TextWrapping="Wrap" />
+        </StackPanel>
+
+        <StackPanel Spacing="8">
+          <TextBlock Text="Background" />
+          <ItemsControl ItemsSource="{Binding ColorChoices}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Orientation="Horizontal" Spacing="8" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:ColorChoice">
+                <Button Classes="swatch"
+                        Classes.selected="{Binding IsSelected}"
+                        Background="{Binding Brush}"
+                        Command="{Binding $parent[ItemsControl].((vm:BreakScreenEditor)DataContext).SelectSwatchCommand}"
+                        CommandParameter="{Binding Hex}"
+                        ToolTip.Tip="{Binding Name}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <ColorPicker HsvColor="{Binding BackgroundHsv, Mode=TwoWay}"
+                         IsAlphaEnabled="False"
+                         Width="72"
+                         Height="34"
+                         ToolTip.Tip="Custom background" />
+            <TextBox Text="{Binding BackgroundColorHex, Mode=TwoWay}"
+                     Width="120"
+                     MaxLength="7"
+                     VerticalAlignment="Center"
+                     Watermark="{Binding WatermarkHex}" />
+          </StackPanel>
+          <TextBlock Text="Use a swatch, the custom color, or a hex value."
+                     Classes="hint"
+                     TextWrapping="Wrap" />
+        </StackPanel>
+
+        <StackPanel Spacing="8">
+          <CheckBox Content="Choose the message color"
+                    IsChecked="{Binding UseCustomTextColor, Mode=TwoWay}" />
+          <StackPanel Orientation="Horizontal"
+                      Spacing="8"
+                      IsVisible="{Binding UseCustomTextColor}">
+            <ColorPicker HsvColor="{Binding TextHsv, Mode=TwoWay}"
+                         IsAlphaEnabled="False"
+                         Width="72"
+                         Height="34"
+                         ToolTip.Tip="Custom text color" />
+            <TextBox Text="{Binding TextColorHex, Mode=TwoWay}"
+                     Width="120"
+                     MaxLength="7"
+                     VerticalAlignment="Center"
+                     Watermark="#F5F7FA" />
+          </StackPanel>
+        </StackPanel>
+
+        <Border Height="104"
+                CornerRadius="12"
+                Background="{Binding PreviewBrush}"
+                BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1"
+                ClipToBounds="True">
+          <Grid>
+            <StackPanel HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Spacing="8"
+                        Margin="24,16">
+              <TextBlock Text="{Binding PreviewMessage}"
+                         Foreground="{Binding PreviewForegroundBrush}"
+                         FontSize="20"
+                         FontWeight="SemiBold"
+                         TextAlignment="Center"
+                         TextWrapping="Wrap"
+                         MaxWidth="360" />
+              <TextBlock Text="{Binding PreviewCountdownText}"
+                         Foreground="{Binding PreviewMutedBrush}"
+                         FontSize="12"
+                         HorizontalAlignment="Center" />
+            </StackPanel>
+          </Grid>
+        </Border>
+      </StackPanel>
+    </DataTemplate>
+  </Window.DataTemplates>
 
   <Grid RowDefinitions="Auto,*,Auto">
 
@@ -30,7 +132,7 @@
                        VerticalAlignment="Center"
                        Margin="0,4,0,0" />
           </StackPanel>
-          <TextBlock Text="Short breaks on a schedule for your eyes and body."
+          <TextBlock Text="Short breaks on a schedule for your eyes, water, and body."
                      Classes="hint" />
         </StackPanel>
         <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" Spacing="2">
@@ -41,7 +143,7 @@
     </Border>
 
     <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
-      <StackPanel Margin="28,16" Spacing="12">
+      <StackPanel Margin="28,16" Spacing="14">
 
         <Border IsVisible="{Binding HasPlatformWarning}"
                 Background="{DynamicResource WarningBackgroundBrush}"
@@ -70,7 +172,7 @@
                              GroupName="Appearance"
                              IsChecked="{Binding IsLightTheme, Mode=TwoWay}" />
               </StackPanel>
-              <TextBlock Text="Changes this window. The break screen uses the colors below."
+              <TextBlock Text="Changes this window. Break screens use the colors in each health tab."
                          Classes="hint"
                          TextWrapping="Wrap" />
             </StackPanel>
@@ -93,284 +195,169 @@
           </Border>
         </Grid>
 
-        <Grid ColumnDefinitions="*,20,*">
-          <Border Classes="card">
-            <StackPanel Spacing="16">
-              <TextBlock Text="Eye health" Classes="heading" />
-
-              <StackPanel Spacing="6">
-                <TextBlock Text="Work for" />
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                  <NumericUpDown Value="{Binding IntervalMinutes, Mode=TwoWay}"
-                                 Minimum="1"
-                                 Maximum="480"
-                                 Increment="1"
-                                 FormatString="0"
-                                 Width="120" />
-                  <TextBlock Text="minutes" Classes="hint" VerticalAlignment="Center" />
-                </StackPanel>
-              </StackPanel>
-
-              <StackPanel Spacing="6">
-                <TextBlock Text="Then rest for" />
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                  <NumericUpDown Value="{Binding LockDurationSeconds, Mode=TwoWay}"
-                                 Minimum="3"
-                                 Maximum="600"
-                                 Increment="1"
-                                 FormatString="0"
-                                 Width="120" />
-                  <TextBlock Text="seconds" Classes="hint" VerticalAlignment="Center" />
-                </StackPanel>
-              </StackPanel>
-
-              <TextBlock Text="The usual rhythm is 20 minutes of work and 20 seconds of rest."
-                         Classes="hint"
-                         TextWrapping="Wrap" />
-            </StackPanel>
-          </Border>
-
-          <Border Grid.Column="2" Classes="card">
-            <StackPanel Spacing="12">
-              <TextBlock Text="Break screen" Classes="heading" />
-
-              <StackPanel Spacing="6">
-                <TextBlock Text="Message" />
-                <TextBox Text="{Binding Slogan, Mode=TwoWay}"
-                         MaxLength="160"
-                         Watermark="You are focusing too much" />
-              </StackPanel>
-
-              <StackPanel Spacing="8">
-                <TextBlock Text="Background" />
-                <ItemsControl ItemsSource="{Binding ColorChoices}">
-                  <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                      <StackPanel Orientation="Horizontal" Spacing="8" />
-                    </ItemsPanelTemplate>
-                  </ItemsControl.ItemsPanel>
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:ColorChoice">
-                      <Button Classes="swatch"
-                              Classes.selected="{Binding IsSelected}"
-                              Background="{Binding Brush}"
-                              Command="{Binding #SettingsRoot.((vm:SettingsViewModel)DataContext).SelectSwatchCommand}"
-                              CommandParameter="{Binding Hex}"
-                              ToolTip.Tip="{Binding Name}" />
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                  <ColorPicker HsvColor="{Binding BackgroundHsv, Mode=TwoWay}"
-                               IsAlphaEnabled="False"
-                               Width="72"
-                               Height="34"
-                               ToolTip.Tip="Custom background" />
-                  <TextBox Text="{Binding BackgroundColorHex, Mode=TwoWay}"
-                           Width="120"
-                           MaxLength="7"
-                           VerticalAlignment="Center"
-                           Watermark="#000000" />
-                </StackPanel>
-                <TextBlock Text="Use a swatch, the custom color, or a hex value such as #211609."
-                           Classes="hint"
-                           TextWrapping="Wrap" />
-              </StackPanel>
-
-              <StackPanel Spacing="8">
-                <CheckBox Content="Choose the message color"
-                          IsChecked="{Binding UseCustomTextColor, Mode=TwoWay}" />
-                <StackPanel Orientation="Horizontal"
-                            Spacing="8"
-                            IsVisible="{Binding UseCustomTextColor}">
-                  <ColorPicker HsvColor="{Binding TextHsv, Mode=TwoWay}"
-                               IsAlphaEnabled="False"
-                               Width="72"
-                               Height="34"
-                               ToolTip.Tip="Custom text color" />
-                  <TextBox Text="{Binding TextColorHex, Mode=TwoWay}"
-                           Width="120"
-                           MaxLength="7"
-                           VerticalAlignment="Center"
-                           Watermark="#F5F7FA" />
-                </StackPanel>
-              </StackPanel>
-
-              <Border Height="96"
-                      CornerRadius="12"
-                      Background="{Binding PreviewBrush}"
-                      BorderBrush="{DynamicResource BorderBrush}"
-                      BorderThickness="1"
-                      ClipToBounds="True">
-                <Grid>
-                  <StackPanel HorizontalAlignment="Center"
-                              VerticalAlignment="Center"
-                              Spacing="8"
-                              Margin="24,16">
-                    <TextBlock Text="{Binding Slogan}"
-                               Foreground="{Binding PreviewForegroundBrush}"
-                               FontSize="22"
-                               FontWeight="SemiBold"
-                               TextAlignment="Center"
-                               TextWrapping="Wrap"
-                               MaxWidth="360" />
-                    <TextBlock Text="{Binding PreviewCountdownText}"
-                               Foreground="{Binding PreviewMutedBrush}"
-                               FontSize="12"
-                               HorizontalAlignment="Center" />
-                  </StackPanel>
-                </Grid>
-              </Border>
-            </StackPanel>
-          </Border>
-        </Grid>
-
-        <Border Classes="card">
-          <StackPanel Spacing="14">
-            <Grid ColumnDefinitions="*,Auto">
-              <StackPanel Spacing="4" Margin="0,0,12,0">
-                <TextBlock Text="Body health" Classes="heading" />
-                <TextBlock Text="A longer break to stand up and walk. Body breaks wait for an eye break to finish instead of overlapping it."
-                           Classes="hint"
-                           TextWrapping="Wrap" />
-              </StackPanel>
-              <ToggleSwitch Grid.Column="1"
-                            IsChecked="{Binding BodyBreakEnabled, Mode=TwoWay}"
-                            OnContent=""
-                            OffContent=""
-                            VerticalAlignment="Center" />
-            </Grid>
-
-            <Grid ColumnDefinitions="*,20,*" IsVisible="{Binding BodyBreakEnabled}">
-              <StackPanel Spacing="16">
-                <StackPanel Spacing="6">
-                  <TextBlock Text="Work for" />
-                  <StackPanel Orientation="Horizontal" Spacing="10">
-                    <NumericUpDown Value="{Binding BodyIntervalHours, Mode=TwoWay}"
-                                   Minimum="1"
-                                   Maximum="12"
-                                   Increment="1"
-                                   FormatString="0"
-                                   Width="120" />
-                    <TextBlock Text="hours" Classes="hint" VerticalAlignment="Center" />
-                  </StackPanel>
-                </StackPanel>
-
-                <StackPanel Spacing="6">
-                  <TextBlock Text="Then rest for" />
-                  <StackPanel Orientation="Horizontal" Spacing="10">
-                    <NumericUpDown Value="{Binding BodyDurationMinutes, Mode=TwoWay}"
-                                   Minimum="1"
-                                   Maximum="30"
-                                   Increment="1"
-                                   FormatString="0"
-                                   Width="120" />
-                    <TextBlock Text="minutes" Classes="hint" VerticalAlignment="Center" />
-                  </StackPanel>
-                </StackPanel>
-
-                <TextBlock Text="The usual rhythm is 2 minutes of walking every 2 hours."
-                           Classes="hint"
-                           TextWrapping="Wrap" />
-
-                <Button Content="Test body break"
-                        Command="{Binding BodyLockNowCommand}"
-                        HorizontalAlignment="Left" />
-              </StackPanel>
-
-              <StackPanel Grid.Column="2" Spacing="12">
-                <TextBlock Text="Body break screen" Classes="heading" />
-
-                <StackPanel Spacing="6">
-                  <TextBlock Text="Message" />
-                  <TextBox Text="{Binding BodySlogan, Mode=TwoWay}"
-                           MaxLength="160"
-                           Watermark="For body health, you should probably take a short walk of 2 minutes." />
-                </StackPanel>
-
-                <StackPanel Spacing="8">
-                  <TextBlock Text="Background" />
-                  <ItemsControl ItemsSource="{Binding BodyColorChoices}">
-                    <ItemsControl.ItemsPanel>
-                      <ItemsPanelTemplate>
-                        <StackPanel Orientation="Horizontal" Spacing="8" />
-                      </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate x:DataType="vm:ColorChoice">
-                        <Button Classes="swatch"
-                                Classes.selected="{Binding IsSelected}"
-                                Background="{Binding Brush}"
-                                Command="{Binding #SettingsRoot.((vm:SettingsViewModel)DataContext).SelectBodySwatchCommand}"
-                                CommandParameter="{Binding Hex}"
-                                ToolTip.Tip="{Binding Name}" />
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                  <StackPanel Orientation="Horizontal" Spacing="8">
-                    <ColorPicker HsvColor="{Binding BodyBackgroundHsv, Mode=TwoWay}"
-                                 IsAlphaEnabled="False"
-                                 Width="72"
-                                 Height="34"
-                                 ToolTip.Tip="Custom body break background" />
-                    <TextBox Text="{Binding BodyBackgroundColorHex, Mode=TwoWay}"
-                             Width="120"
-                             MaxLength="7"
-                             VerticalAlignment="Center"
-                             Watermark="#0C1B14" />
-                  </StackPanel>
-                  <TextBlock Text="Use a swatch, the custom color, or a hex value such as #0C1B14."
+        <Border Classes="card" Padding="0">
+          <TabControl Classes="health"
+                      SelectedIndex="{Binding SelectedHealthTab, Mode=TwoWay}">
+            <TabItem Header="Eye health">
+              <Grid ColumnDefinitions="*,24,*" Margin="20">
+                <StackPanel Spacing="16">
+                  <TextBlock Text="Frequent short rests for your eyes."
                              Classes="hint"
                              TextWrapping="Wrap" />
-                </StackPanel>
 
-                <StackPanel Spacing="8">
-                  <CheckBox Content="Choose the message color"
-                            IsChecked="{Binding UseCustomBodyTextColor, Mode=TwoWay}" />
-                  <StackPanel Orientation="Horizontal"
-                              Spacing="8"
-                              IsVisible="{Binding UseCustomBodyTextColor}">
-                    <ColorPicker HsvColor="{Binding BodyTextHsv, Mode=TwoWay}"
-                                 IsAlphaEnabled="False"
-                                 Width="72"
-                                 Height="34"
-                                 ToolTip.Tip="Custom body text color" />
-                    <TextBox Text="{Binding BodyTextColorHex, Mode=TwoWay}"
-                             Width="120"
-                             MaxLength="7"
-                             VerticalAlignment="Center"
-                             Watermark="#F5F7FA" />
-                  </StackPanel>
-                </StackPanel>
-
-                <Border Height="96"
-                        CornerRadius="12"
-                        Background="{Binding BodyPreviewBrush}"
-                        BorderBrush="{DynamicResource BorderBrush}"
-                        BorderThickness="1"
-                        ClipToBounds="True">
-                  <Grid>
-                    <StackPanel HorizontalAlignment="Center"
-                                VerticalAlignment="Center"
-                                Spacing="8"
-                                Margin="24,16">
-                      <TextBlock Text="{Binding BodySlogan}"
-                                 Foreground="{Binding BodyPreviewForegroundBrush}"
-                                 FontSize="22"
-                                 FontWeight="SemiBold"
-                                 TextAlignment="Center"
-                                 TextWrapping="Wrap"
-                                 MaxWidth="360" />
-                      <TextBlock Text="{Binding BodyPreviewCountdownText}"
-                                 Foreground="{Binding BodyPreviewMutedBrush}"
-                                 FontSize="12"
-                                 HorizontalAlignment="Center" />
+                  <StackPanel Spacing="6">
+                    <TextBlock Text="Work for" />
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                      <NumericUpDown Value="{Binding IntervalMinutes, Mode=TwoWay}"
+                                     Minimum="1"
+                                     Maximum="480"
+                                     Increment="1"
+                                     FormatString="0"
+                                     Width="120" />
+                      <TextBlock Text="minutes" Classes="hint" VerticalAlignment="Center" />
                     </StackPanel>
-                  </Grid>
-                </Border>
+                  </StackPanel>
+
+                  <StackPanel Spacing="6">
+                    <TextBlock Text="Then rest for" />
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                      <NumericUpDown Value="{Binding LockDurationSeconds, Mode=TwoWay}"
+                                     Minimum="3"
+                                     Maximum="600"
+                                     Increment="1"
+                                     FormatString="0"
+                                     Width="120" />
+                      <TextBlock Text="seconds" Classes="hint" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </StackPanel>
+
+                  <TextBlock Text="The usual rhythm is 20 minutes of work and 20 seconds of rest."
+                             Classes="hint"
+                             TextWrapping="Wrap" />
+
+                  <Button Content="Test eye break"
+                          Command="{Binding LockNowCommand}"
+                          HorizontalAlignment="Left" />
+                </StackPanel>
+
+                <ContentControl Grid.Column="2" Content="{Binding EyeScreen}" />
+              </Grid>
+            </TabItem>
+
+            <TabItem Header="Water health">
+              <StackPanel Margin="20" Spacing="14">
+                <Grid ColumnDefinitions="*,Auto">
+                  <StackPanel Spacing="4" Margin="0,0,12,0">
+                    <TextBlock Text="A short sip break on its own rhythm. Starting a water break also resets the eye timer."
+                               Classes="hint"
+                               TextWrapping="Wrap" />
+                  </StackPanel>
+                  <ToggleSwitch Grid.Column="1"
+                                IsChecked="{Binding WaterBreakEnabled, Mode=TwoWay}"
+                                OnContent="On"
+                                OffContent="Off"
+                                VerticalAlignment="Center" />
+                </Grid>
+
+                <Grid ColumnDefinitions="*,24,*" IsVisible="{Binding WaterBreakEnabled}">
+                  <StackPanel Spacing="16">
+                    <StackPanel Spacing="6">
+                      <TextBlock Text="Work for" />
+                      <StackPanel Orientation="Horizontal" Spacing="10">
+                        <NumericUpDown Value="{Binding WaterIntervalHours, Mode=TwoWay}"
+                                       Minimum="0.5"
+                                       Maximum="8"
+                                       Increment="0.5"
+                                       FormatString="0.#"
+                                       Width="120" />
+                        <TextBlock Text="hours" Classes="hint" VerticalAlignment="Center" />
+                      </StackPanel>
+                    </StackPanel>
+
+                    <StackPanel Spacing="6">
+                      <TextBlock Text="Then rest for" />
+                      <StackPanel Orientation="Horizontal" Spacing="10">
+                        <NumericUpDown Value="{Binding WaterLockDurationSeconds, Mode=TwoWay}"
+                                       Minimum="10"
+                                       Maximum="180"
+                                       Increment="5"
+                                       FormatString="0"
+                                       Width="120" />
+                        <TextBlock Text="seconds" Classes="hint" VerticalAlignment="Center" />
+                      </StackPanel>
+                    </StackPanel>
+
+                    <TextBlock Text="The usual rhythm is 40 seconds to sip every 1.5 hours."
+                               Classes="hint"
+                               TextWrapping="Wrap" />
+
+                    <Button Content="Test water break"
+                            Command="{Binding WaterLockNowCommand}"
+                            HorizontalAlignment="Left" />
+                  </StackPanel>
+
+                  <ContentControl Grid.Column="2" Content="{Binding WaterScreen}" />
+                </Grid>
               </StackPanel>
-            </Grid>
-          </StackPanel>
+            </TabItem>
+
+            <TabItem Header="Body health">
+              <StackPanel Margin="20" Spacing="14">
+                <Grid ColumnDefinitions="*,Auto">
+                  <StackPanel Spacing="4" Margin="0,0,12,0">
+                    <TextBlock Text="A longer break to stand up and walk. Starting a body break also resets the eye timer."
+                               Classes="hint"
+                               TextWrapping="Wrap" />
+                  </StackPanel>
+                  <ToggleSwitch Grid.Column="1"
+                                IsChecked="{Binding BodyBreakEnabled, Mode=TwoWay}"
+                                OnContent="On"
+                                OffContent="Off"
+                                VerticalAlignment="Center" />
+                </Grid>
+
+                <Grid ColumnDefinitions="*,24,*" IsVisible="{Binding BodyBreakEnabled}">
+                  <StackPanel Spacing="16">
+                    <StackPanel Spacing="6">
+                      <TextBlock Text="Work for" />
+                      <StackPanel Orientation="Horizontal" Spacing="10">
+                        <NumericUpDown Value="{Binding BodyIntervalHours, Mode=TwoWay}"
+                                       Minimum="1"
+                                       Maximum="12"
+                                       Increment="1"
+                                       FormatString="0"
+                                       Width="120" />
+                        <TextBlock Text="hours" Classes="hint" VerticalAlignment="Center" />
+                      </StackPanel>
+                    </StackPanel>
+
+                    <StackPanel Spacing="6">
+                      <TextBlock Text="Then rest for" />
+                      <StackPanel Orientation="Horizontal" Spacing="10">
+                        <NumericUpDown Value="{Binding BodyDurationMinutes, Mode=TwoWay}"
+                                       Minimum="1"
+                                       Maximum="30"
+                                       Increment="1"
+                                       FormatString="0"
+                                       Width="120" />
+                        <TextBlock Text="minutes" Classes="hint" VerticalAlignment="Center" />
+                      </StackPanel>
+                    </StackPanel>
+
+                    <TextBlock Text="The usual rhythm is 2 minutes of walking every 2 hours."
+                               Classes="hint"
+                               TextWrapping="Wrap" />
+
+                    <Button Content="Test body break"
+                            Command="{Binding BodyLockNowCommand}"
+                            HorizontalAlignment="Left" />
+                  </StackPanel>
+
+                  <ContentControl Grid.Column="2" Content="{Binding BodyScreen}" />
+                </Grid>
+              </StackPanel>
+            </TabItem>
+          </TabControl>
         </Border>
 
         <TextBlock Text="Closing this window leaves Eye Protection running in the tray. Open it again to come back here."
@@ -403,7 +390,7 @@
                     VerticalAlignment="Center">
           <Button Content="Quit" Classes="ghost" Command="{Binding QuitCommand}" />
           <Button Content="{Binding PauseButtonText}" Command="{Binding TogglePauseCommand}" />
-          <Button Content="Eye break now" Command="{Binding LockNowCommand}" />
+          <Button Content="{Binding TestBreakButtonText}" Command="{Binding TestCurrentBreakCommand}" />
           <Button Content="Save" Classes="accent" Command="{Binding SaveCommand}" />
         </StackPanel>
       </Grid>

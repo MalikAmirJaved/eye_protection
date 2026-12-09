@@ -187,4 +187,43 @@ public sealed class FocusTimerServiceTests
         Assert.Equal(BreakKind.Body, timer.Kind);
         Assert.Equal(TimeSpan.FromMinutes(2), started!.Duration);
     }
+
+    [Fact]
+    public void WaterKindIsPreserved()
+    {
+        var (timer, clock) = Create(BreakKind.Water, intervalMinutes: 90, lockSeconds: 40);
+        using var _ = timer;
+        LockStartedEventArgs? started = null;
+        timer.LockStarted += (_, e) => started = e;
+
+        timer.Start();
+        clock.Advance(TimeSpan.FromMinutes(90));
+        timer.TickOnce();
+
+        Assert.True(timer.IsLocked);
+        Assert.Equal(BreakKind.Water, timer.Kind);
+        Assert.Equal(TimeSpan.FromSeconds(40), started!.Duration);
+    }
+
+    [Fact]
+    public void ResetScheduleWhileSuppressedClearsDueTime()
+    {
+        var (timer, clock) = Create();
+        using var _ = timer;
+
+        timer.Start();
+        var before = timer.TimeUntilNextBreak;
+        Assert.NotNull(before);
+
+        timer.Suppress();
+        timer.ResetSchedule();
+        Assert.Null(timer.TimeUntilNextBreak);
+
+        clock.Advance(TimeSpan.FromSeconds(5));
+        timer.ReleaseSuppression();
+
+        Assert.False(timer.IsLocked);
+        Assert.NotNull(timer.TimeUntilNextBreak);
+        Assert.True(timer.TimeUntilNextBreak >= TimeSpan.FromSeconds(50));
+    }
 }

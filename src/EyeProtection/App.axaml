@@ -190,5 +190,28 @@
     <Style Selector="ToggleSwitch">
       <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
     </Style>
+
+    <Style Selector="TabControl.health">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+
+    <Style Selector="TabControl.health /template/ ItemsPresenter#PART_ItemsPresenter">
+      <Setter Property="Margin" Value="12,10,12,0" />
+    </Style>
+
+    <Style Selector="TabControl.health TabItem">
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="FontWeight" Value="Medium" />
+      <Setter Property="Padding" Value="14,10" />
+      <Setter Property="MinHeight" Value="40" />
+      <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+
+    <Style Selector="TabControl.health TabItem:selected">
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
   </Application.Styles>
 </Application>
