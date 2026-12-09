@@ -53,7 +53,7 @@ A small, single-purpose focus break tool — not a time tracker, not DRM, not pa
 - Strict global input capture requires Windows hooks or an X11 session. Wayland shows the overlay and a clear warning; compositor shortcuts can still leak.
 - Eye and body schedules share one lock. They must never run at the same time.
 - Product colors, themes, package ids, extension UUID, and IPC command names are defined once in `shared/product.json` — do not hardcode duplicates.
-- App version is defined once in `Directory.Build.props`.
+- App version is defined once in the repo-root `VERSION` file.
 
 **Terminology**
 
@@ -81,7 +81,7 @@ Do not invent testimonials, medical claims, or “blocks everything” security 
 
 1. One job: scheduled rest breaks that interrupt focus briefly and safely.
 2. Two rhythms, one lock: eye and body breaks never overlap.
-3. One source of truth for shared product facts (`shared/product.json` + `Directory.Build.props` for version).
+3. One source of truth for shared product facts (`shared/product.json` + `VERSION` for version).
 4. Prefer clear OS warnings over pretending Wayland or secure-desktop limits do not exist.
 5. Settings and break appearance stay independent; changing theme must not silently recolor the lock screen.
 6. Upgrades replace; never leave two competing installs fighting the same files.

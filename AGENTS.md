@@ -5,7 +5,7 @@ Read this before changing Eye Protection. Prefer editing a single source of trut
 ## Authority order
 
 1. **`shared/product.json`** — display name, package/executable ids, install paths, icon name, GNOME extension UUID, AppIndicator UUID, break color presets, theme ids/labels, IPC command names.
-2. **`Directory.Build.props`** — `<Version>` only (assembly + package version).
+2. **`VERSION`** — app/package version only (`X.Y.Z`). `Directory.Build.props`, `./build`, `build.ps1`, and packaging read this file.
 3. **`PRODUCT.md`** — product purpose, users, constraints, principles.
 4. **`DESIGN.md`** — settings/break visual system (tokens mirror `App.axaml`).
 5. **`README.md`** — human install/build/usage docs.
@@ -25,7 +25,9 @@ After changing `shared/product.json`, rebuild (`./build linux` or `dotnet build`
 
 ## Version
 
-Bump only `<Version>` in `Directory.Build.props`. Packaging and UI version labels follow that. Do not sprinkle `1.x.y` literals in code or README artifact names.
+Bump only the repo-root `VERSION` file. Packaging, assemblies, and UI version labels follow that. Do not sprinkle `1.x.y` literals in code or README artifact names.
+
+`./build release` builds Windows + Linux artifacts and publishes GitHub Release `v$VERSION` to `origin` (requires authenticated `gh`).
 
 ## Body break defaults
 

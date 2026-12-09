@@ -64,9 +64,9 @@ Needs the **.NET 10 SDK**. First NuGet restore needs network.
 
 | Shell | Command |
 | --- | --- |
-| Windows `cmd` | `build win`, `build linux`, `build all` |
-| Windows PowerShell | `.\build win`, `.\build linux`, `.\build all` |
-| Linux / macOS | `./build win`, `./build linux`, `./build all` |
+| Windows `cmd` | `build win`, `build linux`, `build all`, `build release` |
+| Windows PowerShell | `.\build win`, `.\build linux`, `.\build all`, `.\build release` |
+| Linux / macOS | `./build win`, `./build linux`, `./build all`, `./build release` |
 
 If scripts are not executable after a plain copy:
 
@@ -74,7 +74,11 @@ If scripts are not executable after a plain copy:
 chmod +x build build.sh scripts/*.sh scripts/*.py installer/linux/install.sh
 ```
 
-Version comes from `Directory.Build.props`. Shared names/colors/commands come from `shared/product.json`.
+Version comes from the repo-root `VERSION` file. Shared names/colors/commands come from `shared/product.json`.
+
+```bash
+./build release   # build both platforms and publish a GitHub Release (needs gh auth)
+```
 
 ### Outputs
 
@@ -215,7 +219,8 @@ Breaks end when the timer ends. Windows: `Ctrl+Alt+Del`. Linux: TTY (`Ctrl+Alt+F
 ```text
 PRODUCT.md / DESIGN.md / AGENTS.md
 shared/product.json              single source for colors, themes, ids, commands
-Directory.Build.props            version
+VERSION                          version
+Directory.Build.props            reads VERSION for assemblies
 src/EyeProtection/
   Program.cs                     entry, single-instance IPC
   App.axaml(.cs)                 theme dictionaries + startup

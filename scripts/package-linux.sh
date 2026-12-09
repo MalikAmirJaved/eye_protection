@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the Debian package from shared/product.json + Directory.Build.props.
+# Builds the Debian package from shared/product.json + VERSION.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -11,10 +11,14 @@ ARTIFACTS="${ARTIFACTS:-$ROOT/artifacts}"
 VERSION="${VERSION:-}"
 
 if [[ -z "$VERSION" ]]; then
-    VERSION="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' "$ROOT/Directory.Build.props" | head -n 1)"
+    if [[ ! -f "$ROOT/VERSION" ]]; then
+        echo "Missing VERSION file at repo root." >&2
+        exit 1
+    fi
+    VERSION="$(tr -d '[:space:]' < "$ROOT/VERSION")"
 fi
 if [[ -z "$VERSION" ]]; then
-    echo "Could not read Version." >&2
+    echo "Could not read Version from VERSION." >&2
     exit 1
 fi
 

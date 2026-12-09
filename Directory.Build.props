@@ -1,6 +1,7 @@
 <Project>
   <PropertyGroup>
-    <Version>1.2.0</Version>
+    <!-- Canonical version lives in VERSION at the repo root. -->
+    <Version>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)VERSION').Trim())</Version>
     <Product>Eye Protection</Product>
     <Company>Eye Protection</Company>
     <Authors>Eye Protection</Authors>

@@ -9,18 +9,32 @@ PROJECT="src/EyeProtection/EyeProtection.csproj"
 ARTIFACTS="artifacts"
 
 case "$TARGET" in
-    win|linux|all) ;;
+    win|linux|all|release) ;;
     *)
-        echo "Usage: ./build [win|linux|all]" >&2
+        echo "Usage: ./build [win|linux|all|release]" >&2
         exit 2
         ;;
 esac
 
-VERSION="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props | head -n 1)"
-if [[ -z "$VERSION" ]]; then
-    echo "Could not read <Version> from Directory.Build.props." >&2
-    exit 1
-fi
+read_version() {
+    local version
+    if [[ ! -f VERSION ]]; then
+        echo "Missing VERSION file at repo root." >&2
+        exit 1
+    fi
+    version="$(tr -d '[:space:]' < VERSION)"
+    if [[ -z "$version" ]]; then
+        echo "VERSION file is empty." >&2
+        exit 1
+    fi
+    if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+        echo "VERSION must look like X.Y.Z (got: $version)." >&2
+        exit 1
+    fi
+    printf '%s' "$version"
+}
+
+VERSION="$(read_version)"
 
 if ! command -v dotnet >/dev/null 2>&1; then
     echo "The .NET SDK is required. Install .NET 10 from https://dotnet.microsoft.com/download." >&2
@@ -79,6 +93,127 @@ build_linux() {
     ARTIFACTS="$ARTIFACTS" VERSION="$VERSION" "$ROOT/scripts/package-linux.sh"
 }
 
+collect_release_assets() {
+    local -a assets=()
+    local deb setup portable
+
+    deb="$ARTIFACTS/linux/eye-protection_${VERSION}_amd64.deb"
+    portable="$ARTIFACTS/windows/eye_protection.exe"
+    setup="$ARTIFACTS/windows/EyeProtection-$VERSION-setup.exe"
+
+    if [[ -f "$deb" ]]; then
+        assets+=("$deb")
+    else
+        echo "Missing Linux package: $deb" >&2
+        exit 1
+    fi
+
+    if [[ -f "$portable" ]]; then
+        assets+=("$portable")
+    else
+        echo "Missing Windows portable exe: $portable" >&2
+        exit 1
+    fi
+
+    if [[ -f "$setup" ]]; then
+        assets+=("$setup")
+    else
+        echo "Windows Setup.exe not present (Inno Setup unavailable); releasing portable exe only." >&2
+    fi
+
+    printf '%s\n' "${assets[@]}"
+}
+
+publish_github_release() {
+    local tag="v$VERSION"
+    local -a assets=()
+    local asset remote repo
+
+    mapfile -t assets < <(collect_release_assets)
+
+    if ! command -v gh >/dev/null 2>&1; then
+        echo "GitHub CLI (gh) is required for ./build release." >&2
+        echo "Install: https://cli.github.com/ then run: gh auth login" >&2
+        exit 1
+    fi
+
+    if ! gh auth status >/dev/null 2>&1; then
+        echo "GitHub CLI is not authenticated. Run: gh auth login -h github.com" >&2
+        echo "Artifacts are ready under $ARTIFACTS/; release was not published." >&2
+        exit 1
+    fi
+
+    remote="$(git remote get-url origin 2>/dev/null || true)"
+    if [[ -z "$remote" ]]; then
+        echo "No git remote named origin; cannot publish a release." >&2
+        exit 1
+    fi
+
+    # Prefer owner/repo from the origin URL for explicit targeting.
+    if [[ "$remote" =~ github\.com[:/]([^/]+)/([^/.]+)(\.git)?$ ]]; then
+        repo="${BASH_REMATCH[1]}/${BASH_REMATCH[2]}"
+    else
+        repo=""
+    fi
+
+    echo "Publishing GitHub Release $tag${repo:+ to $repo}..."
+
+    local -a gh_args=(release create "$tag"
+        --title "Eye Protection $VERSION"
+        --notes "Eye Protection $VERSION
+
+Artifacts:
+- Linux: eye-protection_${VERSION}_amd64.deb
+- Windows portable: eye_protection.exe
+$([ -f "$ARTIFACTS/windows/EyeProtection-$VERSION-setup.exe" ] && echo "- Windows installer: EyeProtection-$VERSION-setup.exe" || echo "- Windows installer: not built (Inno Setup not available on this host)")
+"
+        --latest
+    )
+
+    if [[ -n "$repo" ]]; then
+        gh_args+=(--repo "$repo")
+    fi
+
+    for asset in "${assets[@]}"; do
+        gh_args+=("$asset")
+    done
+
+    if gh release view "$tag" ${repo:+--repo "$repo"} >/dev/null 2>&1; then
+        echo "Release $tag already exists; uploading/replacing assets..."
+        local -a upload_args=(release upload "$tag" --clobber)
+        if [[ -n "$repo" ]]; then
+            upload_args+=(--repo "$repo")
+        fi
+        upload_args+=("${assets[@]}")
+        gh "${upload_args[@]}"
+
+        # Keep title/notes in sync.
+        local -a edit_args=(release edit "$tag"
+            --title "Eye Protection $VERSION"
+            --notes "Eye Protection $VERSION
+
+Artifacts:
+- Linux: eye-protection_${VERSION}_amd64.deb
+- Windows portable: eye_protection.exe
+$([ -f "$ARTIFACTS/windows/EyeProtection-$VERSION-setup.exe" ] && echo "- Windows installer: EyeProtection-$VERSION-setup.exe" || echo "- Windows installer: not built (Inno Setup not available on this host)")
+"
+            --latest
+        )
+        if [[ -n "$repo" ]]; then
+            edit_args+=(--repo "$repo")
+        fi
+        gh "${edit_args[@]}"
+    else
+        gh "${gh_args[@]}"
+    fi
+
+    if [[ -n "$repo" ]]; then
+        echo "Release URL: https://github.com/$repo/releases/tag/$tag"
+    else
+        gh release view "$tag" --json url -q .url
+    fi
+}
+
 echo "Eye Protection $VERSION"
 
 case "$TARGET" in
@@ -87,6 +222,11 @@ case "$TARGET" in
     all)
         build_windows
         build_linux
+        ;;
+    release)
+        build_windows
+        build_linux
+        publish_github_release
         ;;
 esac
 
