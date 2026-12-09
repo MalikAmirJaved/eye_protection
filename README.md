@@ -102,6 +102,8 @@ Settings: `%APPDATA%\eye_protection\settings.json`.
 
 **Installer:** run Setup under `artifacts/windows/`. Uninstall from Settings → Apps or the Start Menu shortcut. Personal settings/logs stay until you delete that AppData folder.
 
+Re-running Setup (upgrade or reinstall) **stops a running instance for you** — no need to quit from the tray first. The uninstaller does the same before removing files.
+
 ### Debian / Ubuntu
 
 ```bash

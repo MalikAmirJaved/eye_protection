@@ -57,3 +57,82 @@ Filename: "{app}\{#MyAppExeName}"; Description: "Launch {#MyAppName}"; Flags: no
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}"
+
+[Code]
+const
+  AppExeFileName = '{#MyAppExeName}';
+  // Must match Program.MutexName in src/EyeProtection/Program.cs.
+  AppMutexName = 'EyeProtection.SingleInstance.8E1C0B6A';
+  // Total polling time while waiting for the app to disappear (500 ms steps).
+  StopAppWaitTicks = 20;
+
+function IsAppRunning(): Boolean;
+begin
+  Result := CheckForMutexes(AppMutexName);
+end;
+
+function WaitForAppExit(): Boolean;
+var
+  Tick: Integer;
+begin
+  for Tick := 1 to StopAppWaitTicks do
+  begin
+    if not IsAppRunning() then
+    begin
+      Result := True;
+      Exit;
+    end;
+    Sleep(500);
+  end;
+  Result := not IsAppRunning();
+end;
+
+// Upgrades and reinstalls must not ask the user to close the app: stop it here.
+// The Linux package does the same in its preinst/prerm scripts. Settings are
+// written when they change, so force-terminating loses nothing.
+// Note: this runs before the {app} constant is available, so it must not use it.
+function StopRunningApp(): Boolean;
+var
+  ResultCode: Integer;
+begin
+  if not IsAppRunning() then
+  begin
+    Result := True;
+    Exit;
+  end;
+
+  Log('Eye Protection is running; stopping it before continuing.');
+
+  // Terminate every copy, wherever it was launched from (install dir or portable).
+  Exec('taskkill.exe', '/f /t /im ' + AppExeFileName,
+    '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+
+  Result := WaitForAppExit();
+  if Result then
+    Log('Eye Protection stopped.')
+  else
+    Log('Eye Protection is still running after taskkill.');
+end;
+
+function InitializeSetup(): Boolean;
+begin
+  Result := StopRunningApp();
+  if not Result then
+    MsgBox('Eye Protection is still running and could not be stopped. Close it from the tray menu, then run Setup again.',
+      mbError, MB_OK);
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  Result := '';
+  if not StopRunningApp() then
+    Result := 'Eye Protection is still running and could not be stopped. Close it from the tray menu, then run Setup again.';
+end;
+
+function InitializeUninstall(): Boolean;
+begin
+  Result := StopRunningApp();
+  if not Result then
+    MsgBox('Eye Protection is still running and could not be stopped. Close it from the tray menu, then run the uninstaller again.',
+      mbError, MB_OK);
+end;

@@ -65,6 +65,12 @@ Command strings come from `shared/product.json` → `ProductCatalog` / `Instance
 - Wayland: overlay works; global input grab does not. Keep the Settings warning.
 - Deb upgrade must replace the same package name and stop running `eye_protection` first (`preinst` / `prerm` in `package-linux.sh`).
 
+## Windows installer notes
+
+- Setup and the uninstaller force-stop a running `eye_protection.exe` (`[Code]` in `installer/windows/eye_protection.iss`). `InitializeSetup` runs before Inno's `AppMutex` check, so users never see the "currently running" prompt; `PrepareToInstall` and `InitializeUninstall` cover the rest.
+- Keep `AppMutexName` in the `.iss` in sync with `Program.MutexName`.
+- Do not expand `{app}` from `InitializeSetup` / `InitializeUninstall`: that constant is not available yet and throws a fatal script error.
+
 ## UI rules (short)
 
 - Operate mode: clear settings, not marketing chrome.
