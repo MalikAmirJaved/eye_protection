@@ -72,16 +72,14 @@ public sealed class SettingsService
 
     public static AppSettings Normalize(AppSettings settings)
     {
-        var slogan = settings.Slogan?.Trim();
-        if (string.IsNullOrWhiteSpace(slogan))
-        {
-            slogan = AppSettings.DefaultSlogan;
-        }
+        var migratingToWater = settings.SchemaVersion < 3;
+        var migratingToMessagePools = settings.SchemaVersion < 4;
 
-        if (slogan.Length > 160)
-        {
-            slogan = slogan[..160];
-        }
+        var slogan = NormalizeMessageField(
+            settings.Slogan,
+            BreakText.DefaultEyeMessages,
+            migratingToMessagePools,
+            AppSettings.DefaultSlogan);
 
         var backgroundColor = settings.BackgroundColor;
         if (!ColorUtility.TryNormalizeHex(backgroundColor, out var normalizedColor))
@@ -95,16 +93,11 @@ public sealed class SettingsService
             foregroundColor = normalizedForeground;
         }
 
-        var bodySlogan = settings.BodySlogan?.Trim();
-        if (string.IsNullOrWhiteSpace(bodySlogan))
-        {
-            bodySlogan = AppSettings.DefaultBodySlogan;
-        }
-
-        if (bodySlogan.Length > 160)
-        {
-            bodySlogan = bodySlogan[..160];
-        }
+        var bodySlogan = NormalizeMessageField(
+            settings.BodySlogan,
+            BreakText.DefaultBodyMessages,
+            migratingToMessagePools,
+            BreakText.BodySlogan(AppSettings.DefaultBodyDurationMinutes));
 
         var bodyBackgroundColor = settings.BodyBackgroundColor;
         if (!ColorUtility.TryNormalizeHex(bodyBackgroundColor, out var normalizedBodyBackground))
@@ -117,6 +110,46 @@ public sealed class SettingsService
         {
             bodyForegroundColor = normalizedBodyForeground;
         }
+
+        var waterSlogan = NormalizeMessageField(
+            settings.WaterSlogan,
+            BreakText.DefaultWaterMessages,
+            migratingToMessagePools,
+            BreakText.DefaultWaterSlogan);
+
+        var waterBackgroundColor = settings.WaterBackgroundColor;
+        if (!ColorUtility.TryNormalizeHex(waterBackgroundColor, out var normalizedWaterBackground))
+        {
+            normalizedWaterBackground = AppSettings.DefaultWaterBackgroundColor;
+        }
+
+        var waterForegroundColor = string.Empty;
+        if (ColorUtility.TryNormalizeHex(settings.WaterForegroundColor, out var normalizedWaterForeground))
+        {
+            waterForegroundColor = normalizedWaterForeground;
+        }
+
+        var waterIntervalMinutes = migratingToWater && settings.WaterIntervalMinutes <= 0
+            ? AppSettings.DefaultWaterIntervalMinutes
+            : Math.Clamp(
+                settings.WaterIntervalMinutes <= 0
+                    ? AppSettings.DefaultWaterIntervalMinutes
+                    : settings.WaterIntervalMinutes,
+                AppSettings.MinWaterIntervalMinutes,
+                AppSettings.MaxWaterIntervalMinutes);
+
+        var waterLockDurationSeconds = migratingToWater && settings.WaterLockDurationSeconds <= 0
+            ? AppSettings.DefaultWaterLockDurationSeconds
+            : Math.Clamp(
+                settings.WaterLockDurationSeconds <= 0
+                    ? AppSettings.DefaultWaterLockDurationSeconds
+                    : settings.WaterLockDurationSeconds,
+                AppSettings.MinWaterLockDurationSeconds,
+                AppSettings.MaxWaterLockDurationSeconds);
+
+        var waterBreakEnabled = migratingToWater
+            ? AppSettings.DefaultWaterBreakEnabled
+            : settings.WaterBreakEnabled;
 
         return new AppSettings
         {
@@ -145,8 +178,31 @@ public sealed class SettingsService
                 AppSettings.MaxBodyDurationMinutes),
             BodySlogan = bodySlogan,
             BodyBackgroundColor = normalizedBodyBackground,
-            BodyForegroundColor = bodyForegroundColor
+            BodyForegroundColor = bodyForegroundColor,
+            WaterBreakEnabled = waterBreakEnabled,
+            WaterIntervalMinutes = waterIntervalMinutes,
+            WaterLockDurationSeconds = waterLockDurationSeconds,
+            WaterSlogan = waterSlogan,
+            WaterBackgroundColor = normalizedWaterBackground,
+            WaterForegroundColor = waterForegroundColor
         };
+    }
+
+    private static string NormalizeMessageField(
+        string? raw,
+        IReadOnlyList<string> defaults,
+        bool migratingToPools,
+        string legacySingleDefault)
+    {
+        var parsed = BreakText.Parse(raw);
+        if (migratingToPools &&
+            parsed.Count == 1 &&
+            string.Equals(parsed[0], legacySingleDefault, StringComparison.Ordinal))
+        {
+            return BreakText.Join(defaults);
+        }
+
+        return BreakText.NormalizeText(raw, defaults);
     }
 
     private void TryPreserveCorruptFile()

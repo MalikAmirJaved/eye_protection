@@ -24,6 +24,7 @@
     "togglePause": "toggle-pause",
     "lockNow": "lock-now",
     "bodyBreakNow": "body-break-now",
+    "waterBreakNow": "water-break-now",
     "quit": "quit",
     "setThemePrefix": "set-theme:",
     "setBackgroundPrefix": "set-background:",

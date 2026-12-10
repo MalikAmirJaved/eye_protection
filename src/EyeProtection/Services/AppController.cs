@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -46,17 +48,22 @@ public sealed class AppController : IDisposable
             LockDuration = TimeSpan.FromMinutes(Settings.BodyDurationMinutes)
         };
 
+        WaterTimer = new FocusTimerService
+        {
+            Kind = BreakKind.Water,
+            Interval = TimeSpan.FromMinutes(Settings.WaterIntervalMinutes),
+            LockDuration = TimeSpan.FromSeconds(Settings.WaterLockDurationSeconds)
+        };
+
         LockManager = new LockManager(GetScreens, _inputBlocker, Settings);
 
-        Timer.LockStarted += OnLockStarted;
-        Timer.LockEnded += OnLockEnded;
-        Timer.Tick += OnTimerTick;
-        Timer.StateChanged += OnTimerStateChanged;
-
-        BodyTimer.LockStarted += OnLockStarted;
-        BodyTimer.LockEnded += OnLockEnded;
-        BodyTimer.Tick += OnTimerTick;
-        BodyTimer.StateChanged += OnTimerStateChanged;
+        foreach (var timer in AllTimers())
+        {
+            timer.LockStarted += OnLockStarted;
+            timer.LockEnded += OnLockEnded;
+            timer.Tick += OnTimerTick;
+            timer.StateChanged += OnTimerStateChanged;
+        }
     }
 
     public AppSettings Settings { get; private set; }
@@ -64,6 +71,8 @@ public sealed class AppController : IDisposable
     public FocusTimerService Timer { get; }
 
     public FocusTimerService BodyTimer { get; }
+
+    public FocusTimerService WaterTimer { get; }
 
     public LockManager LockManager { get; }
 
@@ -85,6 +94,11 @@ public sealed class AppController : IDisposable
         if (Settings.BodyBreakEnabled)
         {
             BodyTimer.Start();
+        }
+
+        if (Settings.WaterBreakEnabled)
+        {
+            WaterTimer.Start();
         }
 
         if (OperatingSystem.IsLinux())
@@ -150,6 +164,12 @@ public sealed class AppController : IDisposable
         if (string.Equals(command, InstanceCommand.BodyBreakNow, StringComparison.OrdinalIgnoreCase))
         {
             BodyTimer.LockNow();
+            return;
+        }
+
+        if (string.Equals(command, InstanceCommand.WaterBreakNow, StringComparison.OrdinalIgnoreCase))
+        {
+            WaterTimer.LockNow();
             return;
         }
 
@@ -228,49 +248,13 @@ public sealed class AppController : IDisposable
         Timer.LockDuration = TimeSpan.FromSeconds(normalized.LockDurationSeconds);
         BodyTimer.Interval = TimeSpan.FromHours(normalized.BodyIntervalHours);
         BodyTimer.LockDuration = TimeSpan.FromMinutes(normalized.BodyDurationMinutes);
+        WaterTimer.Interval = TimeSpan.FromMinutes(normalized.WaterIntervalMinutes);
+        WaterTimer.LockDuration = TimeSpan.FromSeconds(normalized.WaterLockDurationSeconds);
 
         Timer.ResetSchedule();
-
-        var bodyWasLocked = BodyTimer.IsLocked;
-        if (normalized.BodyBreakEnabled)
-        {
-            if (!BodyTimer.IsStarted)
-            {
-                BodyTimer.Start();
-            }
-            else
-            {
-                BodyTimer.ResetSchedule();
-            }
-        }
-        else
-        {
-            BodyTimer.Stop();
-            if (bodyWasLocked && LockManager.IsActive)
-            {
-                LockManager.Stop();
-                if (_restoreSettingsAfterLock && !_quitting)
-                {
-                    _restoreSettingsAfterLock = false;
-                    _window?.ShowSettings();
-                }
-            }
-
-            if (Timer.IsSuppressed)
-            {
-                Timer.ReleaseSuppression();
-            }
-        }
-
-        // Keep exactly one schedule eligible for the shared lock.
-        if (Timer.IsLocked)
-        {
-            BodyTimer.Suppress();
-        }
-        else if (BodyTimer.IsLocked)
-        {
-            Timer.Suppress();
-        }
+        ApplyOptionalSchedule(BodyTimer, normalized.BodyBreakEnabled);
+        ApplyOptionalSchedule(WaterTimer, normalized.WaterBreakEnabled);
+        SuppressIdleSchedulesAroundActiveLock();
 
         LockManager.ApplySettings(normalized);
         UpdateTrayTooltip();
@@ -351,25 +335,29 @@ public sealed class AppController : IDisposable
     }
 
     /// <summary>
-    /// Pauses or resumes both schedules together so the header and tray state
+    /// Pauses or resumes every schedule together so the header and tray state
     /// cannot disagree about whether protection is active.
     /// </summary>
     public void TogglePause()
     {
         if (Timer.IsPaused)
         {
-            Timer.Resume();
-            if (BodyTimer.IsStarted)
+            foreach (var timer in AllTimers())
             {
-                BodyTimer.Resume();
+                if (timer.IsStarted)
+                {
+                    timer.Resume();
+                }
             }
         }
         else
         {
-            Timer.Pause();
-            if (BodyTimer.IsStarted)
+            foreach (var timer in AllTimers())
             {
-                BodyTimer.Pause();
+                if (timer.IsStarted)
+                {
+                    timer.Pause();
+                }
             }
         }
 
@@ -388,8 +376,10 @@ public sealed class AppController : IDisposable
 
         try
         {
-            Timer.Stop();
-            BodyTimer.Stop();
+            foreach (var timer in AllTimers())
+            {
+                timer.Stop();
+            }
         }
         catch (Exception ex)
         {
@@ -428,16 +418,32 @@ public sealed class AppController : IDisposable
         Environment.Exit(0);
     }
 
+    private IEnumerable<FocusTimerService> AllTimers()
+    {
+        yield return Timer;
+        yield return BodyTimer;
+        yield return WaterTimer;
+    }
+
     private Screens? GetScreens() => _window?.Screens;
 
     private void OnLockStarted(object? sender, LockStartedEventArgs e)
     {
         var active = sender as FocusTimerService ?? Timer;
-        var other = ReferenceEquals(active, Timer) ? BodyTimer : Timer;
 
-        if (other.IsStarted)
+        foreach (var other in AllTimers())
         {
-            other.Suppress();
+            if (!ReferenceEquals(other, active) && other.IsStarted)
+            {
+                other.Suppress();
+            }
+        }
+
+        // Body and water breaks restart the eye countdown so a restful pause
+        // also resets the short eye rhythm.
+        if (active.Kind is BreakKind.Body or BreakKind.Water)
+        {
+            Timer.ResetSchedule();
         }
 
         LockManager.Start(e.Duration, active.Kind, HideSettingsForLock);
@@ -447,13 +453,12 @@ public sealed class AppController : IDisposable
     private void OnLockEnded(object? sender, EventArgs e)
     {
         var ended = sender as FocusTimerService ?? Timer;
-        var other = ReferenceEquals(ended, Timer) ? BodyTimer : Timer;
         var restoreSettings = _restoreSettingsAfterLock && !_quitting;
 
         LockManager.Stop();
         UpdateTrayTooltip();
 
-        // Let the other schedule take over only after this lock has fully
+        // Let another schedule take over only after this lock has fully
         // closed, and restore the settings window after the last queued break.
         Dispatcher.UIThread.Post(() =>
         {
@@ -463,8 +468,13 @@ public sealed class AppController : IDisposable
                 return;
             }
 
-            if (other.IsStarted)
+            foreach (var other in AllTimers().Where(timer => !ReferenceEquals(timer, ended) && timer.IsStarted))
             {
+                if (LockManager.IsActive || AllTimers().Any(timer => timer.IsLocked))
+                {
+                    break;
+                }
+
                 other.ReleaseSuppression();
             }
 
@@ -515,6 +525,60 @@ public sealed class AppController : IDisposable
         UpdateTrayTooltip();
     }
 
+    private void ApplyOptionalSchedule(FocusTimerService timer, bool enabled)
+    {
+        var wasLocked = timer.IsLocked;
+        if (enabled)
+        {
+            if (!timer.IsStarted)
+            {
+                timer.Start();
+            }
+            else
+            {
+                timer.ResetSchedule();
+            }
+
+            return;
+        }
+
+        timer.Stop();
+        if (wasLocked && LockManager.IsActive && LockManager.CurrentKind == timer.Kind)
+        {
+            LockManager.Stop();
+            if (_restoreSettingsAfterLock && !_quitting)
+            {
+                _restoreSettingsAfterLock = false;
+                _window?.ShowSettings();
+            }
+        }
+    }
+
+    private void SuppressIdleSchedulesAroundActiveLock()
+    {
+        var active = AllTimers().FirstOrDefault(timer => timer.IsLocked);
+        if (active is null)
+        {
+            foreach (var timer in AllTimers())
+            {
+                if (timer.IsSuppressed)
+                {
+                    timer.ReleaseSuppression();
+                }
+            }
+
+            return;
+        }
+
+        foreach (var other in AllTimers())
+        {
+            if (!ReferenceEquals(other, active) && other.IsStarted)
+            {
+                other.Suppress();
+            }
+        }
+    }
+
     private void CreateTrayIcon()
     {
         DestroyTrayIcon();
@@ -548,6 +612,10 @@ public sealed class AppController : IDisposable
             var bodyNowItem = new NativeMenuItem("Test body break now");
             bodyNowItem.Click += (_, _) => BodyTimer.LockNow();
             menu.Add(bodyNowItem);
+
+            var waterNowItem = new NativeMenuItem("Test water break now");
+            waterNowItem.Click += (_, _) => WaterTimer.LockNow();
+            menu.Add(waterNowItem);
 
             menu.Add(new NativeMenuItemSeparator());
 
@@ -712,10 +780,10 @@ public sealed class AppController : IDisposable
 
     private string BuildTrayTooltip()
     {
-        var locked = Timer.IsLocked ? Timer : BodyTimer.IsLocked ? BodyTimer : null;
+        var locked = AllTimers().FirstOrDefault(timer => timer.IsLocked);
         if (locked is not null)
         {
-            var label = locked.Kind == BreakKind.Body ? "body break" : "eye break";
+            var label = BreakLabel(locked.Kind);
             var remaining = locked.LockTimeRemaining ?? TimeSpan.Zero;
             return $"Eye Protection · {label} · {FormatClock(remaining)} left";
         }
@@ -737,19 +805,37 @@ public sealed class AppController : IDisposable
     {
         (string Label, TimeSpan Remaining)? best = null;
 
-        if (Timer.TimeUntilNextBreak is { } eye)
+        foreach (var timer in AllTimers())
         {
-            best = ("eye", eye);
-        }
+            if (!timer.IsStarted || timer.TimeUntilNextBreak is not { } remaining)
+            {
+                continue;
+            }
 
-        if (BodyTimer.IsStarted && BodyTimer.TimeUntilNextBreak is { } body &&
-            (best is null || body < best.Value.Remaining))
-        {
-            best = ("body", body);
+            if (best is null || remaining < best.Value.Remaining)
+            {
+                best = (BreakShortLabel(timer.Kind), remaining);
+            }
         }
 
         return best;
     }
+
+    private static string BreakLabel(BreakKind kind) =>
+        kind switch
+        {
+            BreakKind.Body => "body break",
+            BreakKind.Water => "water break",
+            _ => "eye break"
+        };
+
+    private static string BreakShortLabel(BreakKind kind) =>
+        kind switch
+        {
+            BreakKind.Body => "body",
+            BreakKind.Water => "water",
+            _ => "eye"
+        };
 
     private static string FormatClock(TimeSpan value)
     {
@@ -798,19 +884,16 @@ public sealed class AppController : IDisposable
 
         _disposed = true;
 
-        Timer.LockStarted -= OnLockStarted;
-        Timer.LockEnded -= OnLockEnded;
-        Timer.Tick -= OnTimerTick;
-        Timer.StateChanged -= OnTimerStateChanged;
-
-        BodyTimer.LockStarted -= OnLockStarted;
-        BodyTimer.LockEnded -= OnLockEnded;
-        BodyTimer.Tick -= OnTimerTick;
-        BodyTimer.StateChanged -= OnTimerStateChanged;
+        foreach (var timer in AllTimers())
+        {
+            timer.LockStarted -= OnLockStarted;
+            timer.LockEnded -= OnLockEnded;
+            timer.Tick -= OnTimerTick;
+            timer.StateChanged -= OnTimerStateChanged;
+            timer.Dispose();
+        }
 
         StopTrayRetry();
-        Timer.Dispose();
-        BodyTimer.Dispose();
         LockManager.Dispose();
         _viewModel?.Dispose();
         DestroyTrayIcon();

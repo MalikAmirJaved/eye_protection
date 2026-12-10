@@ -50,6 +50,7 @@ eye_protection --command=show
 eye_protection --command=toggle-pause
 eye_protection --command=lock-now
 eye_protection --command=body-break-now
+eye_protection --command=water-break-now
 eye_protection --command=quit
 eye_protection --command=set-theme:dark
 eye_protection --command=set-background:#211609
@@ -65,12 +66,20 @@ Command strings come from `shared/product.json` → `ProductCatalog` / `Instance
 - Wayland: overlay works; global input grab does not. Keep the Settings warning.
 - Deb upgrade must replace the same package name and stop running `eye_protection` first (`preinst` / `prerm` in `package-linux.sh`).
 
+## Windows installer notes
+
+- Setup and the uninstaller force-stop a running `eye_protection.exe` (`[Code]` in `installer/windows/eye_protection.iss`). `InitializeSetup` runs before Inno's `AppMutex` check, so users never see the "currently running" prompt; `PrepareToInstall` and `InitializeUninstall` cover the rest.
+- Keep `AppMutexName` in the `.iss` in sync with `Program.MutexName`.
+- Do not expand `{app}` from `InitializeSetup` / `InitializeUninstall`: that constant is not available yet and throws a fatal script error.
+
 ## UI rules (short)
 
 - Operate mode: clear settings, not marketing chrome.
 - Sentence-case section titles; no emoji icons; no all-caps eyebrows.
 - Settings theme ≠ break-screen colors.
-- Eye health and body health cards stay separate; the shared lock must never run both breaks at once.
+- Eye, water, and body health live on separate settings tabs; the shared lock must never run more than one break at once.
+- Body and water breaks reset the eye schedule when they start.
+- Break messages are multiline lists; the lock screen cycles without repeating until every line has been shown.
 - Follow `DESIGN.md` / `App.axaml` brushes for new settings chrome.
 
 ## Do not
@@ -78,5 +87,5 @@ Command strings come from `shared/product.json` → `ProductCatalog` / `Instance
 - Commit unless the user asks.
 - Leave probe screenshots under `docs/` except the intentional product screenshots.
 - Duplicate break color lists, UUIDs, or command verbs outside `shared/product.json`.
-- Let eye and body breaks run at the same time.
+- Let eye, body, or water breaks run at the same time.
 - Claim full Wayland input lock.

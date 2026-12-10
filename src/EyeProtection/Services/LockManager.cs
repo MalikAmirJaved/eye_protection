@@ -18,11 +18,13 @@ public sealed class LockManager : IDisposable
 {
     private readonly Func<Screens?> _screensProvider;
     private readonly IInputBlocker _inputBlocker;
+    private readonly SloganDeck _sloganDeck = new();
     private readonly List<LockWindow> _windows = new();
     private readonly List<DispatcherTimer> _refitTimers = new();
 
     private AppSettings _settings;
     private BreakKind _currentKind = BreakKind.Eye;
+    private string _currentSlogan = AppSettings.DefaultSlogan;
     private TimeSpan _currentDuration;
     private bool _active;
     private bool _disposed;
@@ -47,6 +49,7 @@ public sealed class LockManager : IDisposable
 
         _currentDuration = duration;
         _currentKind = kind;
+        _currentSlogan = _sloganDeck.Next(kind, _settings);
 
         var created = new List<LockWindow>();
         try
@@ -121,12 +124,13 @@ public sealed class LockManager : IDisposable
     public void ApplySettings(AppSettings settings)
     {
         _settings = settings;
+        _sloganDeck.Reset();
 
         foreach (var window in _windows)
         {
             if (window.DataContext is LockScreenViewModel viewModel)
             {
-                viewModel.ApplySettings(settings, _currentKind);
+                viewModel.ApplySettings(settings, _currentKind, _currentSlogan);
             }
         }
     }
@@ -189,7 +193,7 @@ public sealed class LockManager : IDisposable
     private LockWindow CreateWindow()
     {
         var viewModel = new LockScreenViewModel();
-        viewModel.ApplySettings(_settings, _currentKind);
+        viewModel.ApplySettings(_settings, _currentKind, _currentSlogan);
 
         var window = new LockWindow
         {
